@@ -43,14 +43,18 @@ public final class Nombres {
         return clave(nombre).equals("descanso");
     }
 
-    /** La fila de los que sobran en ese horario: están disponibles, sin puesto. */
-    public static final String LIBRE = "Libre";
+    /**
+     * La fila de los que sobran en ese horario: Comodín, a disposición del encargado. Los cronogramas viejos la
+     * tienen como "Libre".
+     */
+    public static final String LIBRE = "Comodín";
 
     public static boolean esLibre(String nombre) {
-        return clave(nombre).equals("libre");
+        String c = clave(nombre);
+        return c.equals("libre") || c.equals("comodin");
     }
 
-    /** Descanso y Libre son filas del cronograma pero no puestos (nadie tiene que saberlos). */
+    /** Descanso y Comodín son filas del cronograma pero no puestos (nadie tiene que saberlos). */
     public static boolean noEsPuesto(String nombre) {
         return esDescanso(nombre) || esLibre(nombre);
     }

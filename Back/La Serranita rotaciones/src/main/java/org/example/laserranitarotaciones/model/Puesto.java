@@ -9,7 +9,7 @@ public record Puesto(int orden, String nombre, String nota, boolean iniciaRotaci
 
     /** Libre: los que sobran en ese horario, sin puesto. */
     public boolean esLibre() {
-        return nombre.trim().equalsIgnoreCase("Libre");
+        return org.example.laserranitarotaciones.service.Nombres.esLibre(nombre);
     }
 
     /** Como se lee en la tarjeta: "Canilla (consultar al encargado)". El * lo agrega quien arma el renglón. */

@@ -1,12 +1,12 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { LucideLoaderCircle, LucidePlus, LucideTrash } from '@lucide/angular';
-import { Tarea } from '../../models/tarea';
+import { MOMENTOS, Tarea } from '../../models/tarea';
 import { mensajeDeError } from '../../services/cronograma.service';
 import { TareaService } from '../../services/tarea.service';
 import { ConfirmacionService } from '../../shared/confirmacion/confirmacion.service';
 import { ToastService } from '../../shared/toast/toast.service';
 
-/** Tareas de antes de abrir: se reparten todas, todos los días. */
+/** Tareas del día (antes de abrir, pesadas al abrir, al cierre): se reparten todas, todos los días. */
 @Component({
   selector: 'app-tareas',
   imports: [LucideLoaderCircle, LucidePlus, LucideTrash],
@@ -21,7 +21,38 @@ export class Tareas implements OnInit {
   cargando = signal(true);
   tareas = signal<Tarea[]>([]);
 
-  nueva = signal<Tarea>({ id: null, nombre: '', cantidad: 1, requiereSaber: false });
+  readonly momentos = MOMENTOS;
+  readonly prioridades = [
+    { valor: 1, texto: 'Alta' },
+    { valor: 2, texto: 'Media' },
+    { valor: 3, texto: 'Baja' },
+  ];
+
+  nueva = signal<Tarea>(Tareas.vacia());
+
+  /** Los grupos ya usados (para elegir sin escribir de nuevo). */
+  grupos = computed(() => [...new Set(this.tareas().map((t) => t.grupo).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b)));
+
+  /** Por cuándo se hacen y, dentro, por grupo (los sin grupo al final), de más a menos prioridad. */
+  secciones = computed(() =>
+    MOMENTOS.map((m) => {
+      const delMomento = this.tareas().filter((t) => (t.momento ?? 'APERTURA') === m.valor);
+      const nombres = [...new Set(delMomento.map((t) => t.grupo ?? ''))].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b)));
+      return {
+        ...m,
+        grupos: nombres.map((g) => ({
+          nombre: g,
+          tareas: delMomento
+            .filter((t) => (t.grupo ?? '') === g)
+            .sort((a, b) => (a.prioridad ?? 2) - (b.prioridad ?? 2) || a.nombre.localeCompare(b.nombre)),
+        })),
+      };
+    }).filter((s) => s.grupos.length),
+  );
+
+  private static vacia(): Tarea {
+    return { id: null, nombre: '', cantidad: 1, requiereSaber: false, momento: 'APERTURA', grupo: null, prioridad: 2 };
+  }
   errorNueva = signal('');
   agregando = signal(false);
 
@@ -57,7 +88,8 @@ export class Tareas implements OnInit {
     this.api.guardar(t).subscribe({
       next: (creada) => {
         this.tareas.update((l) => [...l, creada].sort((a, b) => a.nombre.localeCompare(b.nombre)));
-        this.nueva.set({ id: null, nombre: '', cantidad: 1, requiereSaber: false });
+        // Se queda con el cuándo y el grupo, para cargar varias seguidas.
+        this.nueva.set({ ...Tareas.vacia(), momento: t.momento, grupo: t.grupo });
         this.agregando.set(false);
       },
       error: (e) => {

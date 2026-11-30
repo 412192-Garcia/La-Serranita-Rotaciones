@@ -1,3 +1,4 @@
+import { Almuerzo } from './almuerzo';
 import { Afluencia, Asignacion, Cronograma, Presente } from './cronograma';
 import { TipoHorario } from './puesto';
 
@@ -45,6 +46,8 @@ export interface PedidoGenerador {
   rueda: LugarGenerador[];
   coberturas: CoberturaGenerador[];
   abrenTarde: AbreTardeGenerador[];
+  /** Si abre la cantina y qué puestos no almuerzan en qué horario (lo de Configuración, o lo cambiado hoy). */
+  almuerzo?: Almuerzo;
 }
 
 export interface Borrador {

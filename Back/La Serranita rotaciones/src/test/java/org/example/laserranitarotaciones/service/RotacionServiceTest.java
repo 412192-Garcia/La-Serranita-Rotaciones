@@ -132,7 +132,11 @@ class RotacionServiceTest {
                 List.of(
                         new PuestoDto("Tobogán", List.of("1", "2")),
                         new PuestoDto("Travesía", null, true, List.of("2", "1"))));
-        assertThat(textos(servicio.armarTarjetas(plan), 1)).containsExactly("Tobogán", "Al ser cubierto por 2 rote a *Travesía");
+        assertThat(textos(servicio.armarTarjetas(plan), 1))
+                .containsExactly("Tobogán", "Al ser cubierto por 2 rote a Travesía (desde ahí arrancás la rotación)");
+        // El 2 deja Travesía, donde arranca: no espera a que lo cubran.
+        assertThat(textos(servicio.armarTarjetas(plan), 2))
+                .containsExactly("Travesía (desde ahí arrancás la rotación)", "Arrancás la rotación: rote a Tobogán sin esperar (te cubre 1)");
 
         PlanRotacion tres = PlanRotacion.de(
                 List.of("11:00"),
@@ -140,7 +144,7 @@ class RotacionServiceTest {
                         new PuestoDto("Travesía", null, true, List.of("5")),
                         new PuestoDto("Búsqueda", null, true, List.of("5")),
                         new PuestoDto("Laberinto", null, true, List.of("5"))));
-        assertThat(textos(servicio.armarTarjetas(tres), 5)).containsExactly("*Travesía, Búsqueda y Laberinto");
+        assertThat(textos(servicio.armarTarjetas(tres), 5)).containsExactly("Travesía, Búsqueda y Laberinto (desde ahí arrancás la rotación)");
     }
 
     @Test

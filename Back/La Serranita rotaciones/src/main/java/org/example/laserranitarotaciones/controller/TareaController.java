@@ -6,6 +6,7 @@ import org.example.laserranitarotaciones.model.dto.PedidoTareasDto;
 import org.example.laserranitarotaciones.model.dto.TareaAsignadaDto;
 import org.example.laserranitarotaciones.model.dto.TareaDto;
 import org.example.laserranitarotaciones.model.dto.TareaHechaDto;
+import org.example.laserranitarotaciones.model.dto.TareaHistorialDto;
 import org.example.laserranitarotaciones.service.TareaService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -51,7 +53,13 @@ public class TareaController {
         tareas.eliminar(id);
     }
 
-    @Operation(summary = "Reparte todas las tareas entre los que vinieron, evitando repetir con los días anteriores")
+    @Operation(summary = "Las tareas que hizo un empleado en los últimos días (60 por defecto), de lo más nuevo a lo más viejo")
+    @GetMapping("/historial/{empleadoId}")
+    public List<TareaHistorialDto> historial(@PathVariable Long empleadoId, @RequestParam(defaultValue = "60") int dias) {
+        return tareas.historial(empleadoId, dias);
+    }
+
+    @Operation(summary = "Reparte las tareas (de apertura, pesadas y de cierre) entre los que vinieron, evitando repetir con los días anteriores")
     @PostMapping("/repartir")
     public List<TareaAsignadaDto> repartir(@RequestBody PedidoTareasDto pedido) {
         return tareas.repartir(pedido);

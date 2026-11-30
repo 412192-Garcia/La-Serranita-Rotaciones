@@ -10,6 +10,8 @@ public interface TareaHechaRepository extends JpaRepository<TareaHecha, Long> {
 
     List<TareaHecha> findByFechaBetween(LocalDate desde, LocalDate hasta);
 
+    List<TareaHecha> findByIdEmpleadoAndFechaAfterOrderByFechaDesc(Long idEmpleado, LocalDate desde);
+
     void deleteByFecha(LocalDate fecha);
 
     void deleteByIdTarea(Long idTarea);

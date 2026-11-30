@@ -90,6 +90,21 @@ class AsignadorServiceTest {
         assertThat(r.avisos()).singleElement().asString().contains("Minigolf");
     }
 
+    @Test
+    void conLaCantinaCerradaElQueNoTrajoComidaAlmuerzaAlFinal() {
+        // Los dos saben Tobogán y Carrera; el 3 almuerza a las 12 y el 4 a las 13 (el último turno). Beto no trajo
+        // comida y la cantina está cerrada: le toca el 4.
+        PlanRotacion conAlmuerzo = PlanRotacion.de(List.of("11:00", "12:00", "13:00"), List.of(
+                new PuestoDto("Tobogán", List.of("3", "4", "3")),
+                new PuestoDto("Carrera", List.of("4", "", "")),
+                new PuestoDto("Descanso", List.of("", "3", "4"))));
+        Set<String> sabe = Set.of("tobogan", "carrera");
+        var beto = new AsignadorService.Presente(1L, "Beto", sabe, sabe, Set.of(), true);
+        var ana = new AsignadorService.Presente(2L, "Ana", sabe, sabe, Set.of(), false);
+
+        assertThat(quien(asignador.asignar(conAlmuerzo, List.of(ana, beto)).asignacion())).containsEntry(4, "Beto");
+    }
+
     private static AsignadorService.Presente presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales) {
         return new AsignadorService.Presente(id, nombre, sabe, hoy == null ? sabe : hoy, principales);
     }

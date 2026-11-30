@@ -1,7 +1,16 @@
+<datalist id="grupos-tareas">
+  @for (g of grupos(); track g) {
+    <option [value]="g"></option>
+  }
+</datalist>
+
 <div class="barra">
-  <h2>Tareas de apertura</h2>
+  <h2>Tareas</h2>
 </div>
-<p class="ayuda">Se reparten todas, todos los días, antes de abrir. Las que piden saber las hacen sólo los que las tienen marcadas en su ficha.</p>
+<p class="ayuda">
+  Se reparten todos los días. Las que piden saber las hacen sólo los que las tienen marcadas en su ficha. Si no alcanza la gente, las de
+  prioridad baja quedan sin hacer.
+</p>
 
 <section class="panel nueva">
   <div class="campo-grupo nombre">
@@ -16,6 +25,26 @@
       (input)="cambiarNueva({ nombre: valor($event) })"
       (keydown.enter)="agregar()"
     />
+  </div>
+  <div class="campo-grupo">
+    <label class="etiqueta" for="momento-tarea">Cuándo</label>
+    <select id="momento-tarea" (change)="cambiarNueva({ momento: $any(valor($event)) })">
+      @for (m of momentos; track m.valor) {
+        <option [value]="m.valor" [selected]="nueva().momento === m.valor">{{ m.texto }}</option>
+      }
+    </select>
+  </div>
+  <div class="campo-grupo">
+    <label class="etiqueta" for="grupo-tarea">Grupo</label>
+    <input id="grupo-tarea" type="text" maxlength="40" list="grupos-tareas" placeholder="Limpieza" class="grupo" [value]="nueva().grupo ?? ''" (input)="cambiarNueva({ grupo: valor($event) || null })" />
+  </div>
+  <div class="campo-grupo">
+    <label class="etiqueta" for="prioridad-tarea">Prioridad</label>
+    <select id="prioridad-tarea" (change)="cambiarNueva({ prioridad: +valor($event) })">
+      @for (p of prioridades; track p.valor) {
+        <option [value]="p.valor" [selected]="nueva().prioridad === p.valor">{{ p.texto }}</option>
+      }
+    </select>
   </div>
   <div class="campo-grupo">
     <label class="etiqueta" for="cantidad-tarea">Personas</label>
@@ -38,22 +67,55 @@
 } @else if (tareas().length === 0) {
   <section class="panel vacio">Todavía no hay tareas.</section>
 } @else {
-  <section class="panel lista">
-    @for (t of tareas(); track t.id) {
-      <div class="fila">
-        <input type="text" class="nombre-fila" maxlength="60" aria-label="Nombre" [value]="t.nombre" (change)="cambiar(t, { nombre: valor($event) })" />
-        <label class="personas">
-          <input type="number" min="1" max="20" class="cantidad" aria-label="Personas" [value]="t.cantidad" (change)="cambiar(t, { cantidad: +valor($event) })" />
-          {{ t.cantidad === 1 ? 'persona' : 'personas' }}
-        </label>
-        <label class="pide-saber">
-          <input type="checkbox" [checked]="t.requiereSaber" (change)="cambiar(t, { requiereSaber: !t.requiereSaber })" />
-          Pide saber
-        </label>
-        <button type="button" class="btn-icono peligro" title="Borrar" aria-label="Borrar" (click)="eliminar(t)">
-          <svg lucideTrash [strokeWidth]="2.25"></svg>
-        </button>
+  @for (s of secciones(); track s.valor) {
+    <section class="panel lista">
+      <div class="titulo-seccion">
+        <h3>{{ s.texto }}</h3>
+        <span class="ayuda">{{ s.ayuda }}</span>
       </div>
-    }
-  </section>
+      @for (g of s.grupos; track g.nombre) {
+        @if (s.grupos.length > 1 || g.nombre) {
+          <span class="grupo-titulo">{{ g.nombre || 'Sin grupo' }}</span>
+        }
+        @for (t of g.tareas; track t.id) {
+          <div class="fila" [class.baja]="t.prioridad === 3">
+            <input type="text" class="nombre-fila" maxlength="60" aria-label="Nombre" [value]="t.nombre" (change)="cambiar(t, { nombre: valor($event) })" />
+            <button type="button" class="btn-icono peligro borrar" title="Borrar" aria-label="Borrar" (click)="eliminar(t)">
+              <svg lucideTrash [strokeWidth]="2.25"></svg>
+            </button>
+            <div class="datos-fila">
+            <select class="prioridad" aria-label="Prioridad" [class]="'prioridad p' + t.prioridad" (change)="cambiar(t, { prioridad: +valor($event) })">
+              @for (p of prioridades; track p.valor) {
+                <option [value]="p.valor" [selected]="t.prioridad === p.valor">{{ p.texto }}</option>
+              }
+            </select>
+            <input
+              type="text"
+              class="grupo"
+              maxlength="40"
+              list="grupos-tareas"
+              placeholder="Grupo"
+              aria-label="Grupo"
+              [value]="t.grupo ?? ''"
+              (change)="cambiar(t, { grupo: valor($event) || null })"
+            />
+            <select aria-label="Cuándo" (change)="cambiar(t, { momento: $any(valor($event)) })">
+              @for (m of momentos; track m.valor) {
+                <option [value]="m.valor" [selected]="t.momento === m.valor">{{ m.texto }}</option>
+              }
+            </select>
+            <label class="personas">
+              <input type="number" min="1" max="20" class="cantidad" aria-label="Personas" [value]="t.cantidad" (change)="cambiar(t, { cantidad: +valor($event) })" />
+              {{ t.cantidad === 1 ? 'persona' : 'personas' }}
+            </label>
+            <label class="pide-saber">
+              <input type="checkbox" [checked]="t.requiereSaber" (change)="cambiar(t, { requiereSaber: !t.requiereSaber })" />
+              Pide saber
+            </label>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  }
 }

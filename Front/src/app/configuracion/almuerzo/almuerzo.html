@@ -1,0 +1,39 @@
+<div class="barra">
+  <h2>Almuerzo</h2>
+</div>
+<p class="ayuda">Lo de todos los días. Al generar el cronograma de hoy se puede cambiar sólo por ese día.</p>
+
+@if (cargando()) {
+  <section class="panel centrado"><svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg></section>
+} @else {
+  <section class="panel bloque">
+    <h3><svg lucideUtensils [strokeWidth]="2.25"></svg> Cantina</h3>
+    <div class="opciones">
+      <button type="button" class="chip" [class.activa]="cantinaAbierta()" (click)="cantinaAbierta.set(true)">Abierta</button>
+      <button type="button" class="chip" [class.activa]="!cantinaAbierta()" (click)="cantinaAbierta.set(false)">Cerrada</button>
+    </div>
+    <p class="ayuda">
+      @if (cantinaAbierta()) {
+        Todos almuerzan en su turno.
+      } @else {
+        Los que no trajeron comida almuerzan en el último turno (se avisa al generar).
+      }
+    </p>
+  </section>
+
+  <section class="panel bloque">
+    <h3>Puestos que no almuerzan en un horario</h3>
+    <p class="ayuda">Comen más tarde y mientras tanto siguen en su puesto (por ejemplo Baños y Cajero, de 12 a 13).</p>
+    <app-bloqueos-almuerzo [bloqueos]="bloqueos()" [puestos]="puestos()" (cambio)="bloqueos.set($event)" />
+  </section>
+
+  <div class="pie">
+    <button type="button" class="btn-primario" [disabled]="guardando()" (click)="guardar()">
+      @if (guardando()) {
+        <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg> Guardando…
+      } @else {
+        <svg lucideSave [strokeWidth]="2.5"></svg> Guardar
+      }
+    </button>
+  </div>
+}

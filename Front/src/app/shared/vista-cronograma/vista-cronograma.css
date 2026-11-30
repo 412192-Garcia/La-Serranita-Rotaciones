@@ -212,3 +212,56 @@ td.refuerzo {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* Nombres en las celdas: uno por renglón. */
+.nombre-celda {
+  display: block;
+  white-space: nowrap;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* Cajero 2: la fila de abajo, pegada a la de arriba. */
+tr.sub th {
+  font-weight: 600;
+}
+
+/* Seguir a alguien: su recorrido resaltado, lo demás atenuado. */
+.seguir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.seguir select {
+  width: auto;
+  min-width: 220px;
+}
+
+.seguir .ayuda {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+td.atenuada {
+  opacity: 0.18;
+}
+
+td.seguido {
+  outline: 3px solid #111827;
+  outline-offset: -3px;
+  font-weight: 800;
+}
+
+@media print {
+  .seguir {
+    display: none;
+  }
+
+  td.atenuada {
+    opacity: 1;
+  }
+}

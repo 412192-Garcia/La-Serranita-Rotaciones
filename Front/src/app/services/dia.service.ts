@@ -10,6 +10,12 @@ export interface DiaParaGenerar {
   empleados: Empleado[];
   /** Para repartir las tareas de apertura igual que en Armar el día (con los que están en entrenamiento). */
   paraTareas: { empleadoId: number; acompananteId: number | null }[];
+  /** Cuántos van hoy a la Tirolesa (0: no abre). Las reglas cuentan sólo la gente del parque. */
+  tiroleses: number;
+  /** Desde qué hora abre la Tirolesa; null: cuando termina el almuerzo. */
+  abreTirolesa: string | null;
+  /** Puestos que hoy no abren: para la regla cuentan como si tuvieran a su gente (no sobra nadie por cerrarlos). */
+  cerrados: string[];
 }
 
 /** Un cronograma generado para hoy, con quién hace cada número. */

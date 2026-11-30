@@ -7,11 +7,13 @@ import {
   LucideChevronDown,
   LucideChevronUp,
   LucideLoaderCircle,
+  LucideMinus,
   LucideCheck,
   LucidePencil,
   LucidePlus,
   LucideSave,
   LucideTriangleExclamationPoint,
+  LucideUtensils,
   LucideWandSparkles,
   LucideX,
 } from '@lucide/angular';
@@ -22,13 +24,17 @@ import { PuestoService } from '../../services/puesto.service';
 import { DiaParaGenerar, DiaService } from '../../services/dia.service';
 import { TareaService } from '../../services/tarea.service';
 import { ReglaApertura, puestosDeReglasConHora, reglaPara } from '../../models/regla';
+import { Almuerzo, textoBloqueo } from '../../models/almuerzo';
+import { LineaTarea, comodinesAlAbrir, lineasDeTareas } from '../../models/tarea';
+import { AlmuerzoService } from '../../services/almuerzo.service';
+import { BloqueosAlmuerzo } from '../../shared/bloqueos-almuerzo/bloqueos-almuerzo';
 import { ReglaService } from '../../services/regla.service';
 import { textoAfluencia } from '../../models/cronograma';
 import { hoyLocal } from '../../shared/fecha';
 import { BorradorService } from '../../services/borrador.service';
 import { GrupoService } from '../../services/grupo.service';
 import { GrupoPuestos } from '../../models/grupo';
-import { clavePuesto, puedeHacer } from '../../models/empleado';
+import { clavePuesto, nombreCorto, puedeHacer } from '../../models/empleado';
 import { CronogramaService, mensajeDeError } from '../../services/cronograma.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ConfirmacionService } from '../../shared/confirmacion/confirmacion.service';
@@ -56,21 +62,39 @@ const VACIO: PedidoGenerador = {
 };
 
 /** Arma un borrador de cronograma para después corregirlo en el editor. */
+/**
+ * Cuánta gente le daba la regla a los puestos cerrados hoy: los fijos con sus personas y cada lugar de la rueda que
+ * queda sin ningún puesto (Travesía+Búsqueda con Búsqueda cerrada sigue siendo un lugar: no suma).
+ */
+function fantasmasDe(regla: ReglaApertura, cerrados: Set<string>): number {
+  const deFijos = regla.fijos.filter((f) => !f.abre && cerrados.has(clavePuesto(f.puesto))).reduce((s, f) => s + f.personas, 0);
+  const deRueda = regla.lugares.filter((l) => l.every((x) => cerrados.has(clavePuesto(x)))).length;
+  return deFijos + deRueda;
+}
+
+/** La Tirolesa: cuántos van se dice cada día, no está en las reglas. */
+function esTirolesa(puesto: string): boolean {
+  return clavePuesto(puesto) === 'tirolesa';
+}
+
 @Component({
   selector: 'app-generador',
   imports: [
     RouterLink,
     NgTemplateOutlet,
     VistaCronograma,
+    BloqueosAlmuerzo,
     LucideArrowLeft,
     LucideChevronDown,
     LucideChevronUp,
     LucideLoaderCircle,
+    LucideMinus,
     LucideCheck,
     LucidePencil,
     LucidePlus,
     LucideSave,
     LucideTriangleExclamationPoint,
+    LucideUtensils,
     LucideWandSparkles,
     LucideX,
   ],
@@ -87,6 +111,7 @@ export class Generador implements OnInit {
   private puestosApi = inject(PuestoService);
   private dias = inject(DiaService);
   private reglasApi = inject(ReglaService);
+  private almuerzoApi = inject(AlmuerzoService);
   private ruta = inject(ActivatedRoute);
 
   readonly afluencias = AFLUENCIAS;
@@ -101,12 +126,27 @@ export class Generador implements OnInit {
   /** Con los que vinieron hoy (desde Armar el día): la cantidad de empleados es la de ellos. */
   dia = signal<DiaParaGenerar | null>(null);
   private tareasApi = inject(TareaService);
-  /** Número → tareas de apertura ("Pasar la sopladora (con Beto)"), si se generó con los que vinieron. */
-  tareas = signal<Map<number, string>>(new Map());
+  /** Número → sus tareas del día (antes de abrir, pesadas, al cierre), si se generó con los que vinieron. */
+  tareas = signal<Map<number, LineaTarea[]>>(new Map());
   /** Las reglas de puestos abiertos (Configuración). */
   reglas = signal<ReglaApertura[]>([]);
   /** La regla con la que se armaron los fijos y la rueda, y para cuántos empleados generales se buscó. */
   reglaUsada = signal<{ regla: ReglaApertura; generales: number } | null>(null);
+  /** Cuántos van hoy a la Tirolesa (vienen de Armar el día): no cuentan para la regla, quedan fijos cuando abre. */
+  tiroleses = signal(0);
+  /** Desde qué hora abre la Tirolesa; null: cuando termina el almuerzo. */
+  abreTirolesa = signal<string | null>(null);
+  /** Puestos que hoy no abren (de Armar el día). */
+  cerradosHoy = signal<string[]>([]);
+  /** El almuerzo de hoy: lo de Configuración, que se puede cambiar sólo por hoy. */
+  almuerzo = signal<Almuerzo>({ cantinaAbierta: true, bloqueos: [] });
+  readonly textoBloqueo = textoBloqueo;
+  /** Los nombres de todos los puestos (para elegir en los horarios sin almuerzo). */
+  nombresCatalogo = computed(() => this.catalogo().map((p) => p.nombre));
+  /** Cuántos de los que vinieron no trajeron comida. */
+  sinComida = computed(() => (this.dia()?.presentes ?? []).filter((p) => p.trajoComida === false).length);
+  /** Cuántos "fantasmas" sumó cerrar esos puestos: la gente que la regla les daba. */
+  fantasmas = signal(0);
   /** Se tocaron a mano los fijos o la rueda después de aplicar la regla. */
   aMano = signal(false);
   readonly textoAfluencia = textoAfluencia;
@@ -239,10 +279,19 @@ export class Generador implements OnInit {
   ngOnInit(): void {
     const dia = this.ruta.snapshot.queryParamMap.get('dia') ? this.dias.paraGenerar() : null;
     this.dia.set(dia);
+    this.tiroleses.set(dia?.tiroleses ?? 0);
+    this.abreTirolesa.set(dia?.abreTirolesa ?? null);
+    this.cerradosHoy.set(dia?.cerrados ?? []);
     this.api.listar().subscribe({ next: (l) => this.cronogramas.set(l) });
     this.api.puestos().subscribe({ next: (p) => this.puestosConocidos.set(p) });
-    forkJoin({ grupos: this.gruposApi.listar(), catalogo: this.puestosApi.listar(), reglas: this.reglasApi.listar() }).subscribe({
-      next: ({ grupos, catalogo, reglas }) => {
+    forkJoin({
+      grupos: this.gruposApi.listar(),
+      catalogo: this.puestosApi.listar(),
+      reglas: this.reglasApi.listar(),
+      almuerzo: this.almuerzoApi.leer(),
+    }).subscribe({
+      next: ({ grupos, catalogo, reglas, almuerzo }) => {
+        this.almuerzo.set(almuerzo);
         this.grupos.set(grupos);
         this.catalogo.set(catalogo);
         this.reglas.set(reglas);
@@ -272,12 +321,24 @@ export class Generador implements OnInit {
    * regla no abre queda sólo para su horario (abre tarde).
    */
   private conRegla(p: PedidoGenerador): PedidoGenerador {
-    const regla = reglaPara(this.reglas(), p.empleados, p.afluencia);
+    const generales = this.delParque(p);
+    // Un puesto cerrado hoy cuenta como si tuviera a su gente: con 15 y Pecera cerrada se usa la regla de 16 sin
+    // Pecera, y no sobra nadie. Se busca la regla hasta que los "fantasmas" coinciden con lo que ella les da.
+    const cerrados = new Set(this.cerradosHoy().map(clavePuesto));
+    let fantasmas = 0;
+    let regla = reglaPara(this.reglas(), generales, p.afluencia);
+    for (let i = 0; regla && cerrados.size && i < 5; i++) {
+      const cuantos = fantasmasDe(regla, cerrados);
+      if (cuantos === fantasmas) break;
+      fantasmas = cuantos;
+      regla = reglaPara(this.reglas(), generales + fantasmas, p.afluencia) ?? regla;
+    }
+    this.fantasmas.set(regla && cerrados.size ? fantasmasDe(regla, cerrados) : 0);
     if (!regla) {
       this.reglaUsada.set(null);
-      return this.conFijosDeRefuerzo(p);
+      return this.conTirolesa(this.conFijosDeRefuerzo(p));
     }
-    this.reglaUsada.set({ regla, generales: p.empleados });
+    this.reglaUsada.set({ regla, generales: generales + this.fantasmas() });
     this.aMano.set(false);
     const abiertos = new Set([...regla.fijos.map((f) => clavePuesto(f.puesto)), ...regla.lugares.flat().map(clavePuesto)]);
     // Todos los horarios salen de la regla: la Tirolesa (fijo con hora, con su gente) y los del día (Show, Fotos,
@@ -285,10 +346,10 @@ export class Generador implements OnInit {
     const todoElDia = new Set(regla.lugares.flat().map(clavePuesto));
     const abrenTarde: AbreTardeGenerador[] = [
       ...regla.fijos
-        .filter((f) => f.abre)
+        .filter((f) => f.abre && !esTirolesa(f.puesto) && !cerrados.has(clavePuesto(f.puesto)))
         .map((f) => ({ puesto: f.puesto, personas: f.personas, abre: f.abre!, hasta: null, tipo: 'ABRE_TARDE' as const })),
       ...(regla.horarios ?? [])
-        .filter((h) => !(h.tipo === 'ABRE_TARDE' && todoElDia.has(clavePuesto(h.puesto))))
+        .filter((h) => !(h.tipo === 'ABRE_TARDE' && todoElDia.has(clavePuesto(h.puesto))) && !cerrados.has(clavePuesto(h.puesto)))
         .map((h) => ({
           puesto: h.puesto,
           personas: h.personas,
@@ -298,12 +359,60 @@ export class Generador implements OnInit {
           tipo: h.tipo === 'REFUERZO' && !abiertos.has(clavePuesto(h.puesto)) ? ('ABRE_TARDE' as const) : h.tipo,
         })),
     ];
-    return {
+    return this.conTirolesa({
       ...p,
-      fijos: regla.fijos.filter((f) => !f.abre).map((f) => ({ puesto: f.puesto, personas: f.personas })),
-      rueda: regla.lugares.map((l, i) => ({ puestos: [...l], inicia: i === 0 })),
+      fijos: regla.fijos
+        .filter((f) => !f.abre && !esTirolesa(f.puesto) && !cerrados.has(clavePuesto(f.puesto)))
+        .map((f) => ({ puesto: f.puesto, personas: f.personas })),
+      rueda: regla.lugares
+        .map((l) => l.filter((x) => !cerrados.has(clavePuesto(x))))
+        .filter((l) => l.length)
+        .map((l, i) => ({ puestos: [...l], inicia: i === 0 })),
       abrenTarde,
+    });
+  }
+
+  /** Los que vinieron sin los de la Tirolesa: con eso se elige la regla. */
+  delParque(p: PedidoGenerador): number {
+    return Math.max(0, p.empleados - this.tiroleses());
+  }
+
+  /**
+   * La Tirolesa de hoy: los tiroleses que se dijeron, desde la hora que se dijo o, si no, desde que termina el
+   * almuerzo. Sólo con los que vinieron (fuera de eso, lo que esté cargado a mano).
+   */
+  private conTirolesa(p: PedidoGenerador): PedidoGenerador {
+    if (!this.dia()) return p;
+    const sin = p.abrenTarde.filter((a) => !(esTirolesa(a.puesto) && a.tipo === 'ABRE_TARDE'));
+    if (this.tiroleses() <= 0) return { ...p, abrenTarde: sin };
+    const tirolesa: AbreTardeGenerador = {
+      puesto: 'Tirolesa',
+      personas: this.tiroleses(),
+      abre: this.abreTirolesa() || p.descansoHasta || '13:30',
+      hasta: null,
+      tipo: 'ABRE_TARDE',
     };
+    return { ...p, abrenTarde: [tirolesa, ...sin] };
+  }
+
+  /** Cambian los tiroleses o su hora: otra regla (cuentan los del parque) y se vuelve a generar. */
+  cambiarTiroleses(cuanto: number): void {
+    this.tiroleses.update((n) => Math.max(0, Math.min(10, Math.min(this.pedido().empleados, n + cuanto))));
+    this.pedido.set(!this.aMano() && this.reglas().length ? this.conRegla(this.pedido()) : this.conTirolesa(this.pedido()));
+    this.generar(false);
+  }
+
+  /** La cantina o los horarios sin almuerzo, sólo por hoy: se vuelve a generar. */
+  cambiarAlmuerzo(cambio: Partial<Almuerzo>): void {
+    this.almuerzo.update((a) => ({ ...a, ...cambio }));
+    if (cambio.bloqueos?.some((b) => !b.puestos.length)) return; // falta elegir el puesto
+    this.generar(false);
+  }
+
+  cambiarAbreTirolesa(evento: Event): void {
+    this.abreTirolesa.set((evento.target as HTMLInputElement).value || null);
+    this.pedido.set(this.conTirolesa(this.pedido()));
+    this.generar(false);
   }
 
   guardandoPredeterminado = signal(false);
@@ -314,11 +423,13 @@ export class Generador implements OnInit {
    */
   async guardarPredeterminado(): Promise<void> {
     const p = this.pedido();
-    const generales = p.empleados;
+    const generales = this.delParque(p);
     const af = textoAfluencia(p.afluencia).toLowerCase();
-    // En la regla, la Tirolesa (abre tarde y sigue hasta el cierre) va con su gente, como un puesto más.
-    const tardeEnRegla = p.abrenTarde.filter((a) => a.puesto.trim() && a.tipo === 'ABRE_TARDE' && !a.hasta && a.abre <= '14:00');
-    const horarios = p.abrenTarde.filter((a) => a.puesto.trim() && !tardeEnRegla.includes(a));
+    // La Tirolesa no va en la regla: cuántos van se dice cada día. Otro puesto que abre temprano y sigue hasta el
+    // cierre sí va, como un fijo con su hora.
+    const delDia = p.abrenTarde.filter((a) => a.puesto.trim() && !(esTirolesa(a.puesto) && a.tipo === 'ABRE_TARDE'));
+    const tardeEnRegla = delDia.filter((a) => a.tipo === 'ABRE_TARDE' && !a.hasta && a.abre <= '14:00');
+    const horarios = delDia.filter((a) => !tardeEnRegla.includes(a));
     const ok = await this.confirmacion.pedir({
       titulo: 'Guardar como predeterminado',
       mensaje: `Los fijos, la rueda y los horarios quedan en la regla de ${generales} empleados con afluencia ${af} (Configuración → Reglas).`,
@@ -601,6 +712,9 @@ export class Generador implements OnInit {
     }
     this.generando.set(true);
     const dia = this.dia();
+    // La Tirolesa con la hora de ahora (si cambió el almuerzo, abre al terminar el nuevo), y el almuerzo de hoy.
+    if (dia) this.pedido.set(this.conTirolesa(this.pedido()));
+    this.pedido.update((p) => ({ ...p, almuerzo: this.almuerzo() }));
     const pedido$ = dia ? this.api.generarDia({ pedido: this.pedido(), presentes: dia.presentes }) : this.api.generar(this.pedido());
     pedido$.subscribe({
       next: (b) => {
@@ -625,21 +739,20 @@ export class Generador implements OnInit {
     const dia = this.dia();
     this.tareas.set(new Map());
     if (!dia || !asignacion.length) return;
-    const nombre = new Map(dia.empleados.map((e) => [e.id!, e.nombre]));
-    const numeroDe = new Map(asignacion.filter((a) => a.empleadoId != null).map((a) => [a.empleadoId!, a.numero]));
-    this.tareasApi.repartir(hoyLocal(), dia.paraTareas ?? dia.presentes.map((p) => ({ empleadoId: p.empleadoId, acompananteId: null }))).subscribe({
+    const nombre = new Map(dia.empleados.map((e) => [e.id!, nombreCorto(e)]));
+    const idDe = new Map(asignacion.map((a) => [a.numero, a.empleadoId]));
+    const b = this.borrador();
+    const comodines = b ? comodinesAlAbrir(b.cronograma, (n) => idDe.get(n)) : [];
+    const presentes = dia.paraTareas ?? dia.presentes.map((p) => ({ empleadoId: p.empleadoId, acompananteId: null }));
+    this.tareasApi.repartir(hoyLocal(), presentes, comodines).subscribe({
       next: (lista) => {
-        const porNumero = new Map<number, string[]>();
-        for (const t of lista) {
-          for (const id of t.empleadoIds) {
-            const numero = numeroDe.get(id);
-            if (numero == null) continue;
-            const otros = t.empleadoIds.filter((x) => x !== id).map((x) => nombre.get(x) ?? '');
-            const texto = otros.length ? `${t.nombre} (con ${otros.join(', ')})` : t.nombre;
-            porNumero.set(numero, [...(porNumero.get(numero) ?? []), texto]);
-          }
+        const porNumero = new Map<number, LineaTarea[]>();
+        for (const a of asignacion) {
+          if (a.empleadoId == null) continue;
+          const lineas = lineasDeTareas(lista, a.empleadoId, (x) => nombre.get(x) ?? '');
+          if (lineas.length) porNumero.set(a.numero, lineas);
         }
-        this.tareas.set(new Map([...porNumero].map(([n, l]) => [n, l.join(' y ')])));
+        this.tareas.set(porNumero);
       },
       error: () => this.tareas.set(new Map()),
     });

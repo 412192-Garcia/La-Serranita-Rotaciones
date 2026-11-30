@@ -353,3 +353,28 @@ h2 {
   }
 
 }
+
+/* Historial de tareas: un renglón por día. */
+.historial {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.historial li {
+  display: flex;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.historial .fecha {
+  flex: none;
+  width: 78px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}

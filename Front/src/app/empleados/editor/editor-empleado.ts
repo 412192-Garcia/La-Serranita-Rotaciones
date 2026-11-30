@@ -7,6 +7,7 @@ import {
   LucideClipboardList,
   LucideDrama,
   LucideGraduationCap,
+  LucideHistory,
   LucideIdCard,
   LucideLoaderCircle,
   LucideMapPin,
@@ -21,8 +22,15 @@ import { EmpleadoService } from '../../services/empleado.service';
 import { TareaService } from '../../services/tarea.service';
 import { GrupoService } from '../../services/grupo.service';
 import { GrupoPuestos } from '../../models/grupo';
-import { Tarea } from '../../models/tarea';
+import { Tarea, TareaHistorial } from '../../models/tarea';
 import { ToastService } from '../../shared/toast/toast.service';
+
+/** "2026-11-24" → "lun 24/11". */
+function textoFecha(fecha: string): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const dia = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(a, m - 1, d).getDay()];
+  return `${dia} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+}
 
 @Component({
   selector: 'app-editor-empleado',
@@ -33,6 +41,7 @@ import { ToastService } from '../../shared/toast/toast.service';
     LucideClipboardList,
     LucideDrama,
     LucideGraduationCap,
+    LucideHistory,
     LucideIdCard,
     LucideLoaderCircle,
     LucideMapPin,
@@ -62,6 +71,15 @@ export class EditorEmpleado implements OnInit {
   nombre = signal('');
   /** Cómo se lo llama en lo impreso (opcional). */
   apodo = signal('');
+  /** Las tareas que hizo en los últimos días (sólo al editar). */
+  historial = signal<TareaHistorial[]>([]);
+  /** Por día, de lo más nuevo a lo más viejo: "lun 24/11" → tareas. */
+  historialPorDia = computed(() => {
+    const dias = new Map<string, string[]>();
+    for (const h of this.historial()) dias.set(h.fecha, [...(dias.get(h.fecha) ?? []), h.nombre ?? 'Tarea borrada']);
+    return [...dias].map(([fecha, tareas]) => ({ fecha: textoFecha(fecha), tareas }));
+  });
+
   /** Lo que va en las tarjetas: el apodo o, si no tiene, el nombre. */
   enLoImpreso = computed(() => this.apodo().trim() || this.nombre().trim() || '—');
   /** Todos los puestos de los cronogramas, más los que ya tenía cargados. */
@@ -137,6 +155,9 @@ export class EditorEmpleado implements OnInit {
         const esGrupo = (p: string) => grupos.some((g) => clavePuesto(g.nombre) === clavePuesto(p));
         this.tareasConSaber.set(tareas.filter((t) => t.requiereSaber));
         const id = this.id();
+        if (id) {
+          this.tareasApi.historial(Number(id)).subscribe({ next: (h) => this.historial.set(h), error: () => this.historial.set([]) });
+        }
         const empleado = id ? empleados.find((e) => e.id === Number(id)) : undefined;
         if (id && !empleado) {
           this.toast.error('Ese empleado no existe.');

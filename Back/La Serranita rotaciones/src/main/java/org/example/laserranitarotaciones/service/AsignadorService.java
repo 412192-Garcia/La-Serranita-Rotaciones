@@ -33,16 +33,26 @@ public class AsignadorService {
      * con gente libre (un empleado de más pesa 80) que uno con alguien en lo que no sabe.
      */
     static final int POR_NO_SABER = 5;
+    /** Con la cantina cerrada, el que no trajo comida almuerza en el último turno: si no, pesa esto. */
+    static final int COME_ANTES_SIN_COMIDA = 30;
 
-    /** Puestos en claves de Nombres.clave(). */
-    public record Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales) {
+    /**
+     * Puestos en claves de Nombres.clave(). comeAlFinal: la cantina está cerrada y no trajo comida, así que almuerza
+     * en el último turno.
+     */
+    public record Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales, boolean comeAlFinal) {
+
+        public Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales) {
+            this(id, nombre, sabe, hoy, principales, false);
+        }
     }
 
     /** costo: lo que suman los castigos; avisos: lo que no se pudo cumplir. */
     public record Resultado(int costo, List<AsignacionDto> asignacion, List<String> avisos) {
     }
 
-    private record Numero(int numero, Map<String, String> puestos, String principal) {
+    /** descanso: en qué horario (orden) almuerza; null si no tiene. */
+    private record Numero(int numero, Map<String, String> puestos, String principal, Integer descanso) {
     }
 
     public Resultado asignar(PlanRotacion plan, List<Presente> presentes) {
@@ -57,6 +67,7 @@ public class AsignadorService {
         List<Numero> numeros = numeros(plan);
         Set<String> principalesDeAlguien = new HashSet<>();
         presentes.forEach(p -> principalesDeAlguien.addAll(p.principales()));
+        Integer ultimoTurno = numeros.stream().map(Numero::descanso).filter(java.util.Objects::nonNull).max(Integer::compare).orElse(null);
 
         int n = Math.max(numeros.size(), presentes.size());
         int[][] costo = new int[n][n];
@@ -64,6 +75,8 @@ public class AsignadorService {
             for (int j = 0; j < n; j++) {
                 costo[i][j] = j < presentes.size()
                         ? costo(numeros.get(i), presentes.get(j), principalesDeAlguien, pesos)
+                        + (presentes.get(j).comeAlFinal() && numeros.get(i).descanso() != null
+                        && !numeros.get(i).descanso().equals(ultimoTurno) ? COME_ANTES_SIN_COMIDA : 0)
                         : numeros.get(i).puestos().keySet().stream().mapToInt(c -> peso(pesos, c) * POR_NO_SABER).sum();
             }
         }
@@ -155,7 +168,9 @@ public class AsignadorService {
         porNumero.forEach((numero, turnos) -> {
             Map<String, String> puestos = new LinkedHashMap<>();
             Map<String, Long> horarios = new LinkedHashMap<>();
+            Integer descanso = null;
             for (Turno t : turnos) {
+                if (t.puesto().esDescanso() && descanso == null) descanso = t.horario().orden();
                 if (t.puesto().esDescanso() || t.puesto().esLibre()) continue;
                 String clave = Nombres.clave(t.puesto().nombre());
                 puestos.putIfAbsent(clave, t.puesto().nombre());
@@ -164,7 +179,7 @@ public class AsignadorService {
             String principal = horarios.entrySet().stream()
                     .max(Map.Entry.comparingByValue())
                     .map(Map.Entry::getKey).orElse(null);
-            numeros.add(new Numero(numero, puestos, principal));
+            numeros.add(new Numero(numero, puestos, principal, descanso));
         });
         return numeros;
     }

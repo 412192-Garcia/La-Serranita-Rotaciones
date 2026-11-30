@@ -410,3 +410,60 @@ h3 {
     align-items: center;
   }
 }
+
+/* Tirolesa: cuántos van hoy. */
+.contador {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.contador strong {
+  min-width: 1.5ch;
+  text-align: center;
+}
+
+.btn-cont {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-bg-soft);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.btn-cont:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-cont svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Horarios sin almuerzo de hoy (en Ajustes avanzados). */
+.bloque-almuerzo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.bloque-almuerzo .etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bloque-almuerzo .etiqueta svg {
+  width: 15px;
+  height: 15px;
+}

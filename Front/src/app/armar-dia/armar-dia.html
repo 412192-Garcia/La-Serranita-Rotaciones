@@ -6,27 +6,47 @@
     <a class="btn-primario" routerLink="/configuracion/empleados/nuevo">Cargar empleados</a>
   </section>
 } @else {
-  <section class="panel preguntas">
-    <div class="pregunta">
-      <div class="pregunta-titulo">
-        <span class="etiqueta">¿Quién vino hoy?</span>
-        <span class="contador">Vinieron {{ presentes().length }} de {{ regulares().length }}</span>
-        @if (ausentes().length) {
-          <button type="button" class="btn-link" (click)="todosVinieron()">Vinieron todos</button>
-        }
+  <div class="armar">
+    <section class="panel vinieron">
+      <div class="cabecera">
+        <div>
+          <h3>¿Quién vino hoy?</h3>
+          <p class="ayuda">Tocá el nombre si faltó. Tocá un puesto para que hoy no lo haga.</p>
+        </div>
+        <div class="cabecera-derecha">
+          <span class="contador"><strong>{{ presentes().length }}</strong> de {{ regulares().length }}</span>
+          @if (ausentes().length) {
+            <button type="button" class="btn-link" (click)="todosVinieron()">Vinieron todos</button>
+          }
+        </div>
       </div>
-      <p class="ayuda">Tocá un puesto para que hoy no lo haga.</p>
       <div class="empleados">
         @for (e of regulares(); track e.id) {
           <div class="empleado" [class.ausente]="!vino(e)">
-            <button type="button" class="asistencia" [attr.aria-pressed]="vino(e)" (click)="alternarAsistencia(e)">
+            <div class="empleado-cabecera">
+              <button type="button" class="asistencia" [attr.aria-pressed]="vino(e)" [title]="vino(e) ? 'Tocá si faltó' : 'Tocá si vino'" (click)="alternarAsistencia(e)">
+                <span class="marca" aria-hidden="true">
+                  @if (vino(e)) {
+                    <svg lucideCheck [strokeWidth]="3.5"></svg>
+                  }
+                </span>
+                <span class="nombre">{{ e.nombre }}</span>
+              </button>
               @if (vino(e)) {
-                <svg lucideCheck [strokeWidth]="3"></svg>
+                <button
+                  type="button"
+                  class="comida"
+                  [class.cantina]="!trajoComida(e)"
+                  [attr.aria-pressed]="trajoComida(e)"
+                  [title]="trajoComida(e) ? 'Trajo comida. Tocá si come en la cantina.' : 'Come en la cantina. Tocá si trajo comida.'"
+                  (click)="alternarComida(e)"
+                >
+                  <svg lucideUtensils [strokeWidth]="2.25"></svg> {{ trajoComida(e) ? 'Trajo' : 'Cantina' }}
+                </button>
               } @else {
-                <svg lucideBan [strokeWidth]="2.5"></svg>
+                <span class="falto">Faltó</span>
               }
-              {{ e.nombre }}
-            </button>
+            </div>
             @if (vino(e)) {
               <div class="puestos-hoy">
                 @for (parte of sabeEnPartes(e); track parte.nombre) {
@@ -96,79 +116,145 @@
           </div>
         }
       </div>
-    </div>
 
-    @if (enEntrenamiento().length) {
-      <div class="pregunta">
-        <span class="etiqueta">En entrenamiento</span>
-        <p class="ayuda">No ocupan un lugar en el cronograma: llevan la tarjeta de quien acompañan.</p>
-        <div class="empleados">
-          @for (e of enEntrenamiento(); track e.id) {
-            <div class="empleado aprendiz" [class.ausente]="!vino(e)">
-              <button type="button" class="asistencia" [attr.aria-pressed]="vino(e)" (click)="alternarAsistencia(e)">
-                @if (vino(e)) {
-                  <svg lucideCheck [strokeWidth]="3"></svg>
-                } @else {
-                  <svg lucideBan [strokeWidth]="2.5"></svg>
-                }
-                {{ e.nombre }}
-              </button>
-              @if (vino(e)) {
-                <div class="tramos">
-                  @for (t of tramos(e); track $index; let i = $index) {
-                    <div class="tramo">
-                      @if (i > 0) {
-                        <span>desde las</span>
-                        <input type="time" aria-label="Desde" [value]="t.desde ?? ''" (change)="cambiarDesde(e, i, $event)" />
+      @if (enEntrenamiento().length) {
+        <div class="entrenamiento">
+          <h3>En entrenamiento</h3>
+          <p class="ayuda">No ocupan un lugar en el cronograma: llevan la tarjeta de quien acompañan.</p>
+          <div class="empleados">
+            @for (e of enEntrenamiento(); track e.id) {
+              <div class="empleado aprendiz" [class.ausente]="!vino(e)">
+                <div class="empleado-cabecera">
+                  <button type="button" class="asistencia" [attr.aria-pressed]="vino(e)" [title]="vino(e) ? 'Tocá si faltó' : 'Tocá si vino'" (click)="alternarAsistencia(e)">
+                    <span class="marca" aria-hidden="true">
+                      @if (vino(e)) {
+                        <svg lucideCheck [strokeWidth]="3.5"></svg>
                       }
-                      <span>{{ i === 0 ? 'Acompaña a' : 'acompaña a' }}</span>
-                      <select [attr.aria-label]="'Con quién va ' + e.nombre" (change)="cambiarAcompanante(e, i, $event)">
-                        <option value="" [selected]="t.acompananteId == null">Elegir…</option>
-                        @for (p of presentes(); track p.id) {
-                          <option [value]="p.id" [selected]="t.acompananteId === p.id">{{ p.nombre }}</option>
-                        }
-                      </select>
-                      @if (i > 0) {
-                        <button type="button" class="btn-link" (click)="quitarTramo(e, i)">Quitar</button>
-                      }
-                    </div>
-                  }
-                  <button type="button" class="btn-link" (click)="agregarTramo(e)">Cambia de acompañante en el día</button>
-                  @if (avisoAprendiz(e); as aviso) {
-                    <span class="aviso-aprendiz"><svg lucideTriangleExclamationPoint [strokeWidth]="2.5"></svg> {{ aviso }}</span>
+                    </span>
+                    <span class="nombre">{{ e.nombre }}</span>
+                  </button>
+                  @if (!vino(e)) {
+                    <span class="falto">Faltó</span>
                   }
                 </div>
-              }
-            </div>
+                @if (vino(e)) {
+                  <div class="tramos">
+                    @for (t of tramos(e); track $index; let i = $index) {
+                      <div class="tramo">
+                        @if (i > 0) {
+                          <span>desde las</span>
+                          <input type="time" aria-label="Desde" [value]="t.desde ?? ''" (change)="cambiarDesde(e, i, $event)" />
+                        }
+                        <span>{{ i === 0 ? 'Acompaña a' : 'acompaña a' }}</span>
+                        <select [attr.aria-label]="'Con quién va ' + e.nombre" (change)="cambiarAcompanante(e, i, $event)">
+                          <option value="" [selected]="t.acompananteId == null">Elegir…</option>
+                          @for (p of presentes(); track p.id) {
+                            <option [value]="p.id" [selected]="t.acompananteId === p.id">{{ p.nombre }}</option>
+                          }
+                        </select>
+                        @if (i > 0) {
+                          <button type="button" class="btn-link" (click)="quitarTramo(e, i)">Quitar</button>
+                        }
+                      </div>
+                    }
+                    <button type="button" class="btn-link" (click)="agregarTramo(e)">Cambia de acompañante en el día</button>
+                    @if (avisoAprendiz(e); as aviso) {
+                      <span class="aviso-aprendiz"><svg lucideTriangleExclamationPoint [strokeWidth]="2.5"></svg> {{ aviso }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <aside class="panel dia">
+      <h3>El día</h3>
+
+      <div class="bloque">
+        <span class="etiqueta">Gente que se espera</span>
+        <div class="segmentos" role="group" aria-label="Gente que se espera">
+          @for (a of afluencias; track a.valor) {
+            <button type="button" [class.activa]="afluencia() === a.valor" [attr.aria-pressed]="afluencia() === a.valor" (click)="afluencia.set(a.valor)">
+              {{ a.texto }}
+            </button>
           }
         </div>
       </div>
-    }
 
-    <div class="pregunta">
-      <span class="etiqueta">¿Cuánta gente se espera?</span>
-      <div class="opciones">
-        @for (a of afluencias; track a.valor) {
-          <button type="button" class="chip" [class.activa]="afluencia() === a.valor" (click)="afluencia.set(a.valor)">
-            {{ a.texto }}
-          </button>
+      <div class="bloque">
+        <span class="etiqueta">Tirolesa</span>
+        <div class="tirolesa">
+          <span class="contador-tiroleses" role="group" aria-label="Cuántos van a la Tirolesa">
+            <button type="button" class="btn-cont" aria-label="Uno menos" [disabled]="tiroleses() <= 0" (click)="cambiarTiroleses(-1)">
+              <svg lucideMinus [strokeWidth]="2.5"></svg>
+            </button>
+            <strong>{{ tiroleses() }}</strong>
+            <button type="button" class="btn-cont" aria-label="Uno más" [disabled]="tiroleses() >= 10" (click)="cambiarTiroleses(1)">
+              <svg lucidePlus [strokeWidth]="2.5"></svg>
+            </button>
+          </span>
+          @if (tiroleses() > 0) {
+            <label class="abre">
+              abre
+              <input type="time" aria-label="Hora en que abre la Tirolesa" [value]="abreTirolesa() ?? ''" (change)="cambiarAbreTirolesa($event)" />
+            </label>
+          } @else {
+            <span class="ayuda">Hoy no abre.</span>
+          }
+        </div>
+        <p class="ayuda">
+          @if (tiroleses() > 0 && !abreTirolesa()) {
+            Abre al terminar el almuerzo.
+          }
+          Hasta que abre están en el parque; después quedan fijos ahí.
+        </p>
+      </div>
+
+      @if (puestosParaCerrar().length) {
+        <div class="bloque">
+          <span class="etiqueta">Cerrados hoy</span>
+          <div class="cerrables">
+            @for (p of puestosParaCerrar(); track p) {
+              <button type="button" class="cerrable" [class.cerrado]="estaCerrado(p)" [attr.aria-pressed]="estaCerrado(p)" (click)="alternarCerrado(p)">
+                @if (estaCerrado(p)) {
+                  <svg lucideBan [strokeWidth]="2.5"></svg>
+                }
+                {{ p }}
+              </button>
+            }
+          </div>
+          <p class="ayuda">Tocá los que no abren en todo el día.</p>
+        </div>
+      }
+
+      <div class="resumen-dia">
+        <span><strong>{{ presentes().length }}</strong> vinieron</span>
+        @if (tiroleses() > 0) {
+          <span><strong>{{ tiroleses() }}</strong> a la Tirolesa</span>
+          <span><strong>{{ presentes().length - tiroleses() }}</strong> en el parque</span>
+        }
+        @if (cerrados().length) {
+          <span><strong>{{ cerrados().length }}</strong> {{ cerrados().length === 1 ? 'cerrado' : 'cerrados' }}</span>
         }
       </div>
-    </div>
 
-    <div class="acciones-buscar">
-      <button type="button" class="btn-primario" (click)="generar()">
-        <svg lucideWandSparkles [strokeWidth]="2.5"></svg> Generar con los que vinieron
-      </button>
-      <button type="button" class="btn-secundario" [disabled]="buscando()" (click)="buscar()">
-        @if (buscando()) {
-          <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg> Buscando…
-        } @else {
-          <svg lucideSearch [strokeWidth]="2.5"></svg> Buscar cronograma
-        }
-      </button>
-    </div>
-  </section>
+      <div class="acciones-buscar">
+        <button type="button" class="btn-primario" (click)="generar()">
+          <svg lucideWandSparkles [strokeWidth]="2.5"></svg> Generar con los que vinieron
+        </button>
+        <button type="button" class="btn-secundario" [disabled]="buscando()" (click)="buscar()">
+          @if (buscando()) {
+            <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg> Buscando…
+          } @else {
+            <svg lucideSearch [strokeWidth]="2.5"></svg> Buscar cronograma
+          }
+        </button>
+      </div>
+    </aside>
+  </div>
 
   @if (sugerencias(); as lista) {
     <section class="sugerencias">
@@ -249,13 +335,16 @@
         }
       </div>
 
-      @if (tareasDelDia().length) {
+      @for (m of tareasPorMomento(); track m.valor) {
         <div class="panel tareas-dia">
-          <span class="etiqueta">Antes de abrir</span>
+          <span class="etiqueta">{{ m.texto }}</span>
           <div class="tareas-lista">
-            @for (t of tareasDelDia(); track t.tareaId) {
+            @for (t of m.tareas; track t.tareaId) {
               <div class="tarea-fila">
                 <strong>{{ t.nombre }}</strong>
+                @if (t.grupo) {
+                  <span class="tarea-grupo">{{ t.grupo }}</span>
+                }
                 <span class="tarea-cantidad">{{ t.cantidad === 1 ? '1 persona' : t.cantidad + ' personas' }}</span>
                 <div class="tarea-gente">
                   @for (id of t.empleadoIds; track id) {

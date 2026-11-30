@@ -160,7 +160,7 @@
   @if (tareasConSaber().length) {
     <section class="panel bloque">
       <div class="titulo-bloque">
-        <h3><svg lucideClipboardList [strokeWidth]="2.25"></svg> Tareas de apertura</h3>
+        <h3><svg lucideClipboardList [strokeWidth]="2.25"></svg> Tareas que sabe</h3>
         <span class="resumen">{{ tareas().length }} de {{ tareasConSaber().length }}</span>
       </div>
       <div class="puestos">
@@ -170,6 +170,26 @@
           </div>
         }
       </div>
+    </section>
+  }
+
+  @if (id()) {
+    <section class="panel bloque">
+      <div class="titulo-bloque">
+        <h3><svg lucideHistory [strokeWidth]="2.25"></svg> Historial de tareas</h3>
+        <span class="resumen">Últimos 60 días</span>
+      </div>
+      @if (!historial().length) {
+        <p class="ayuda">Todavía no hay tareas guardadas. Se guardan al imprimir las tarjetas del día.</p>
+      }
+      <ul class="historial">
+        @for (d of historialPorDia(); track d.fecha) {
+          <li>
+            <span class="fecha">{{ d.fecha }}</span>
+            <span>{{ d.tareas.join(', ') }}</span>
+          </li>
+        }
+      </ul>
     </section>
   }
 

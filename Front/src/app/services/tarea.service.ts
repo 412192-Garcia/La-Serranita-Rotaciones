@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Tarea, TareaAsignada } from '../models/tarea';
+import { Tarea, TareaAsignada, TareaHistorial } from '../models/tarea';
 
 @Injectable({ providedIn: 'root' })
 export class TareaService {
@@ -21,9 +21,14 @@ export class TareaService {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
-  /** fecha: yyyy-MM-dd local. */
-  repartir(fecha: string, presentes: { empleadoId: number; acompananteId: number | null }[]): Observable<TareaAsignada[]> {
-    return this.http.post<TareaAsignada[]>(`${this.url}/repartir`, { fecha, presentes });
+  /** fecha: yyyy-MM-dd local. comodinIds: los que están en Comodín apenas abre (hacen las pesadas). */
+  repartir(fecha: string, presentes: { empleadoId: number; acompananteId: number | null }[], comodinIds: number[] = []): Observable<TareaAsignada[]> {
+    return this.http.post<TareaAsignada[]>(`${this.url}/repartir`, { fecha, presentes, comodinIds });
+  }
+
+  /** Lo que hizo esa persona en los últimos días (de lo más nuevo a lo más viejo). */
+  historial(empleadoId: number, dias = 60): Observable<TareaHistorial[]> {
+    return this.http.get<TareaHistorial[]>(`${this.url}/historial/${empleadoId}`, { params: { dias } });
   }
 
   guardarHechas(fecha: string, hechas: { tareaId: number; empleadoIds: number[] }[]): Observable<void> {

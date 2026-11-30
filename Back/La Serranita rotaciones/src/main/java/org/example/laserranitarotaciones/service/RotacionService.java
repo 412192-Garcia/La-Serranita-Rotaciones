@@ -90,9 +90,9 @@ public class RotacionService {
     }
 
     private String texto(int empleado, Horario horario, List<Puesto> anteriores, List<Puesto> actuales, PlanRotacion plan) {
-        // Un solo * delante aunque arranque la rotación en varios de los puestos juntos.
-        String destino = (actuales.stream().anyMatch(Puesto::iniciaRotacion) ? "*" : "")
-                + enumerar(actuales.stream().map(Puesto::conNota).toList());
+        // Donde arranca la rotación se dice con todas las letras: el que está ahí es el que se mueve primero.
+        String destino = enumerar(actuales.stream().map(Puesto::conNota).toList())
+                + (actuales.stream().anyMatch(Puesto::iniciaRotacion) ? " (desde ahí arrancás la rotación)" : "");
         // El descanso no necesita que nadie lo cubra: al volver sólo se dice adónde va.
         List<Puesto> dejados = anteriores.stream().filter(p -> !actuales.contains(p) && !p.esDescanso()).toList();
         if (dejados.isEmpty()) return destino;
@@ -106,8 +106,12 @@ public class RotacionService {
                 .map(Turno::empleado)
                 .distinct()
                 .toList();
-        if (cobertores.isEmpty()) return "Sin ser cubierto, rote a " + destino;
         String quienes = enumerar(cobertores.stream().map(String::valueOf).toList());
+        // El que deja el puesto donde arranca la rotación no espera: se mueve primero y los demás lo siguen.
+        if (abiertos.stream().anyMatch(Puesto::iniciaRotacion)) {
+            return "Arrancás la rotación: rote a " + destino + (cobertores.isEmpty() ? " sin esperar" : " sin esperar (te cubre " + quienes + ")");
+        }
+        if (cobertores.isEmpty()) return "Sin ser cubierto, rote a " + destino;
         return "Al ser cubierto por " + quienes + " rote a " + destino;
     }
 

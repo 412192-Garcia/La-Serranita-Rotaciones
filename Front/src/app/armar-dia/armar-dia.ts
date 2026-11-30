@@ -6,9 +6,12 @@ import {
   LucideChevronDown,
   LucideCircleCheck,
   LucideLoaderCircle,
+  LucideMinus,
+  LucidePlus,
   LucideSearch,
   LucideStar,
   LucideTriangleExclamationPoint,
+  LucideUtensils,
   LucideWandSparkles,
   LucideX,
 } from '@lucide/angular';
@@ -19,9 +22,10 @@ import { EmpleadoService } from '../services/empleado.service';
 import { TareaService } from '../services/tarea.service';
 import { GrupoService } from '../services/grupo.service';
 import { DiaService } from '../services/dia.service';
+import { PuestoService } from '../services/puesto.service';
 import { GrupoPuestos } from '../models/grupo';
 import { forkJoin } from 'rxjs';
-import { TareaAsignada } from '../models/tarea';
+import { LineaTarea, MOMENTOS, TareaAsignada, comodinesAlAbrir, lineasDeTareas } from '../models/tarea';
 import { hoyLocal as fechaDeHoy } from '../shared/fecha';
 import { ToastService } from '../shared/toast/toast.service';
 import { TarjetaAcompanante, VistaCronograma } from '../shared/vista-cronograma/vista-cronograma';
@@ -34,6 +38,21 @@ interface DiaGuardado {
   afluencia: Afluencia;
   /** Por empleado en entrenamiento, con quién va en cada tramo del día. */
   acompanan?: Record<number, Tramo[]>;
+  /** Cuántos van hoy a la Tirolesa y desde qué hora (null: al terminar el almuerzo). */
+  tiroleses?: number;
+  abreTirolesa?: string | null;
+  /** Puestos que hoy no abren. */
+  cerrados?: string[];
+  /** Los que no trajeron comida: comen en la cantina. */
+  cantina?: number[];
+}
+
+/** Cuántos tiroleses se usaron la última vez: el día siguiente arranca con eso. */
+const CLAVE_TIROLESES = 'rotaciones.tiroleses';
+
+function ultimosTiroleses(): number {
+  const n = Number(localStorage.getItem(CLAVE_TIROLESES));
+  return Number.isFinite(n) && n >= 0 && localStorage.getItem(CLAVE_TIROLESES) !== null ? n : 3;
 }
 
 /** Desde qué hora (null = desde el principio) acompaña a quién. */
@@ -68,9 +87,12 @@ function leerDia(): DiaGuardado | null {
     LucideChevronDown,
     LucideCircleCheck,
     LucideLoaderCircle,
+    LucideMinus,
+    LucidePlus,
     LucideSearch,
     LucideStar,
     LucideTriangleExclamationPoint,
+    LucideUtensils,
     LucideWandSparkles,
     LucideX,
   ],
@@ -83,6 +105,7 @@ export class ArmarDia implements OnInit {
   private tareasApi = inject(TareaService);
   private gruposApi = inject(GrupoService);
   private dias = inject(DiaService);
+  private puestosApi = inject(PuestoService);
   private router = inject(Router);
   private toast = inject(ToastService);
 
@@ -102,6 +125,16 @@ export class ArmarDia implements OnInit {
   noHoy = signal<Record<number, string[]>>(this.guardado?.noHoy ?? {});
   afluencia = signal<Afluencia>(this.guardado?.afluencia ?? 'MEDIA');
   acompanan = signal<Record<number, Tramo[]>>(this.guardado?.acompanan ?? {});
+  /** Cuántos van hoy a la Tirolesa (fijos: no rotan). Las reglas cuentan sólo a los del parque. */
+  tiroleses = signal<number>(this.guardado?.tiroleses ?? ultimosTiroleses());
+  /** Desde qué hora abre la Tirolesa; null: cuando termina el almuerzo. */
+  abreTirolesa = signal<string | null>(this.guardado?.abreTirolesa ?? null);
+  /** Puestos que hoy no abren (nombres como en Puestos). */
+  cerrados = signal<string[]>(this.guardado?.cerrados ?? []);
+  /** Los que no trajeron comida (comen en la cantina; si está cerrada, al final). */
+  cantina = signal<number[]>(this.guardado?.cantina ?? []);
+  /** Los puestos que se pueden cerrar hoy (todos menos la Tirolesa, que se maneja aparte). */
+  puestosParaCerrar = signal<string[]>([]);
 
   regulares = computed(() => this.empleados().filter((e) => !e.enEntrenamiento));
   enEntrenamiento = computed(() => this.empleados().filter((e) => e.enEntrenamiento));
@@ -142,9 +175,14 @@ export class ArmarDia implements OnInit {
         noHoy: this.noHoy(),
         afluencia: this.afluencia(),
         acompanan: this.acompanan(),
+        tiroleses: this.tiroleses(),
+        abreTirolesa: this.abreTirolesa(),
+        cerrados: this.cerrados(),
+        cantina: this.cantina(),
       };
       try {
         localStorage.setItem(CLAVE_DIA, JSON.stringify(dia));
+        localStorage.setItem(CLAVE_TIROLESES, String(this.tiroleses()));
       } catch {
         // Sin almacenamiento sólo se pierde lo marcado al recargar.
       }
@@ -152,9 +190,13 @@ export class ArmarDia implements OnInit {
   }
 
   ngOnInit(): void {
-    forkJoin({ empleados: this.empleadosApi.listar(), grupos: this.gruposApi.listar() }).subscribe({
-      next: ({ empleados: l, grupos }) => {
+    forkJoin({ empleados: this.empleadosApi.listar(), grupos: this.gruposApi.listar(), puestos: this.puestosApi.listar() }).subscribe({
+      next: ({ empleados: l, grupos, puestos }) => {
         this.grupos.set(grupos);
+        const nombres = puestos.map((p) => p.nombre).filter((n) => clavePuesto(n) !== 'tirolesa');
+        this.puestosParaCerrar.set(nombres.sort((a, b) => a.localeCompare(b)));
+        // Un puesto que ya no existe no queda marcado como cerrado.
+        this.cerrados.update((l) => l.filter((c) => nombres.some((n) => clavePuesto(n) === clavePuesto(c))));
         this.empleados.set(l);
         this.descartarMarcasViejas(l);
         this.cargando.set(false);
@@ -287,7 +329,7 @@ export class ArmarDia implements OnInit {
         nombre: nombreCorto(e),
         detalle: `acompaña a ${nombres.join(' y a ')}`,
         tarjeta: { empleado: 0, descanso, renglones },
-        tarea: this.tareaDe(e.id!),
+        tareas: lineasDeTareas(this.tareasDelDia(), e.id!, (id) => this.nombreDe(id)),
       });
     }
     return resultado;
@@ -307,7 +349,10 @@ export class ArmarDia implements OnInit {
   }
 
   repartirTareas(): void {
-    this.tareasApi.repartir(fechaDeHoy(), this.presentesParaTareas()).subscribe({
+    // Las pesadas las hacen los que quedan en Comodín apenas abre.
+    const c = this.cronograma();
+    const comodines = c ? comodinesAlAbrir(c, (n) => this.asignacion().get(n)) : [];
+    this.tareasApi.repartir(fechaDeHoy(), this.presentesParaTareas(), comodines).subscribe({
       next: (t) => this.tareasDelDia.set(t),
       error: (e) => this.toast.error(mensajeDeError(e, 'No se pudieron repartir las tareas.')),
     });
@@ -341,26 +386,19 @@ export class ArmarDia implements OnInit {
     return null;
   }
 
-  /** "Pasar la sopladora (con Beto)". */
-  tareaDe(empleadoId: number): string | null {
-    const suyas = this.tareasDelDia().filter((t) => t.empleadoIds.includes(empleadoId));
-    if (!suyas.length) return null;
-    return suyas
-      .map((t) => {
-        const otros = t.empleadoIds.filter((id) => id !== empleadoId).map((id) => this.nombreDe(id));
-        return otros.length ? `${t.nombre} (con ${otros.join(', ')})` : t.nombre;
-      })
-      .join(' y ');
-  }
-
   tareasPorNumero = computed(() => {
-    const mapa = new Map<number, string>();
+    const mapa = new Map<number, LineaTarea[]>();
     this.asignacion().forEach((id, numero) => {
-      const tarea = id == null ? null : this.tareaDe(id);
-      if (tarea) mapa.set(numero, tarea);
+      const lineas = id == null ? [] : lineasDeTareas(this.tareasDelDia(), id, (x) => this.nombreDe(x));
+      if (lineas.length) mapa.set(numero, lineas);
     });
     return mapa;
   });
+
+  /** Las tareas del día por momento (antes de abrir, pesadas, al cierre), para mostrarlas agrupadas. */
+  tareasPorMomento = computed(() =>
+    MOMENTOS.map((m) => ({ ...m, tareas: this.tareasDelDia().filter((t) => (t.momento ?? 'APERTURA') === m.valor) })).filter((m) => m.tareas.length),
+  );
 
   /** Al imprimir queda guardado quién hizo cada tarea, para no repetirla los próximos días. */
   guardarTareasHechas(): void {
@@ -448,7 +486,11 @@ export class ArmarDia implements OnInit {
   private presentesDeHoy() {
     return this.presentes().map((e) => {
       const no = this.noHoy()[e.id!] ?? [];
-      return { empleadoId: e.id!, puestosHoy: no.length ? puedeHacer(e).filter((p) => !no.includes(clavePuesto(p))) : null };
+      return {
+        empleadoId: e.id!,
+        puestosHoy: no.length ? puedeHacer(e).filter((p) => !no.includes(clavePuesto(p))) : null,
+        trajoComida: this.trajoComida(e),
+      };
     });
   }
 
@@ -463,8 +505,35 @@ export class ArmarDia implements OnInit {
       presentes: this.presentesDeHoy(),
       empleados: this.empleados(),
       paraTareas: this.presentesParaTareas(),
+      tiroleses: Math.min(this.tiroleses(), this.presentes().length),
+      abreTirolesa: this.abreTirolesa(),
+      cerrados: this.cerrados(),
     });
     this.router.navigate(['/cronogramas/generar'], { queryParams: { dia: 1 } });
+  }
+
+  trajoComida(e: Empleado): boolean {
+    return !this.cantina().includes(e.id!);
+  }
+
+  alternarComida(e: Empleado): void {
+    this.cantina.update((l) => (l.includes(e.id!) ? l.filter((id) => id !== e.id) : [...l, e.id!]));
+  }
+
+  estaCerrado(puesto: string): boolean {
+    return this.cerrados().some((c) => clavePuesto(c) === clavePuesto(puesto));
+  }
+
+  alternarCerrado(puesto: string): void {
+    this.cerrados.update((l) => (this.estaCerrado(puesto) ? l.filter((c) => clavePuesto(c) !== clavePuesto(puesto)) : [...l, puesto]));
+  }
+
+  cambiarTiroleses(cuanto: number): void {
+    this.tiroleses.update((n) => Math.max(0, Math.min(10, n + cuanto)));
+  }
+
+  cambiarAbreTirolesa(evento: Event): void {
+    this.abreTirolesa.set((evento.target as HTMLInputElement).value || null);
   }
 
   buscar(): void {

@@ -52,6 +52,19 @@ class MejoraRepartoTest {
     }
 
     @Test
+    void elDeLaEstrellaNoAbreUnPuestoQueTodaviaNoAbrio() {
+        // Agustín (estrella en Tirolesa, hoy sólo puede Tirolesa) cubre Entrada: la Tirolesa abre a la tercera hora.
+        List<PuestoDto> puestos = List.of(
+                new PuestoDto("Tirolesa", null, false, List.of("Cerrado", "Cerrado", "1")),
+                new PuestoDto("Entrada", null, false, List.of("1", "1", "")));
+        var agustin = new AsignadorService.Presente(1L, "Agustín", Set.of("tirolesa"), Set.of("tirolesa"), Set.of("tirolesa"));
+
+        List<PuestoDto> r = MejoraReparto.respetarEstrellas(puestos, Map.of(1, agustin), Map.of());
+
+        assertThat(r.get(0).celdas()).containsExactly("Cerrado", "Cerrado", "1");
+    }
+
+    @Test
     void laDelZorritoComeMasTardeSiAsiLaCubreUnaCajeraLibre() {
         // 12:00 (k=0): la del zorrito (5) come y la cubre el 2, que no sabe. 13:00 (k=1): la cajera 4 está libre.
         List<PuestoDto> puestos = List.of(
@@ -97,27 +110,6 @@ class MejoraRepartoTest {
         assertThat(r.get(2).celdas()).containsExactly("", "", "4", "");
         assertThat(r.get(3).celdas()).containsExactly("", "", "", "5");
         assertThat(r.get(4).celdas()).containsExactly("2", "", "3", "3");
-    }
-
-    @Test
-    void losDeLibreAyudanYLaCajeraVuelveAFotos() {
-        // 14:00: Nancy (estrella Baños) está libre y va a ayudar a Baños. 17:00: Nancy hace Fotos y Camila (la cajera
-        // que salió) está libre: Camila toma Fotos y Nancy vuelve a Baños.
-        String banos = Nombres.clave("Baños");
-        var nancy = new AsignadorService.Presente(1L, "Nancy", Set.of(banos, "fotos", "minigolf"), Set.of(banos, "fotos", "minigolf"), Set.of(banos));
-        var evelyn = new AsignadorService.Presente(4L, "Evelyn", Set.of(banos), Set.of(banos), Set.of(banos));
-        var camila = persona(3, "Camila", "Fotos", "Cajero");
-        List<PuestoDto> puestos = List.of(
-                new PuestoDto("Baños", null, false, List.of("4", "4")),
-                new PuestoDto("Fotos", null, false, List.of("Cerrado", "1")),
-                new PuestoDto("Libre", null, false, List.of("1", "3")),
-                new PuestoDto("Descanso", null, false, List.of("", "")));
-
-        List<PuestoDto> r = MejoraReparto.libresAyudan(puestos, Map.of(1, nancy, 3, camila, 4, evelyn), Map.of());
-
-        assertThat(r.get(0).celdas()).containsExactly("1-4", "1-4");
-        assertThat(r.get(1).celdas()).containsExactly("Cerrado", "3");
-        assertThat(r.get(2).celdas()).containsExactly("", "");
     }
 
     @Test
@@ -262,7 +254,7 @@ class MejoraRepartoTest {
         // Una cajera queda en Cajero y la otra cubre la Casa del zorrito.
         assertThat(List.of(mejor.get(0).celdas().get(0), mejor.get(1).celdas().get(0))).containsExactlyInAnyOrder("1", "2");
         assertThat(mejor).anySatisfy(p -> {
-            assertThat(p.nombre()).isEqualTo("Libre");
+            assertThat(p.nombre()).isEqualTo(Nombres.LIBRE);
             assertThat(p.celdas()).containsExactly("4");
         });
     }

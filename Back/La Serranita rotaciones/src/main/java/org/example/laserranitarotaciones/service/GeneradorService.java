@@ -2,6 +2,7 @@ package org.example.laserranitarotaciones.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.laserranitarotaciones.model.PlanRotacion;
+import org.example.laserranitarotaciones.model.dto.AlmuerzoDto;
 import org.example.laserranitarotaciones.model.dto.BorradorDto;
 import org.example.laserranitarotaciones.model.dto.CronogramaDto;
 import org.example.laserranitarotaciones.model.dto.PedidoGeneradorDto;
@@ -185,6 +186,11 @@ public class GeneradorService {
         }
         Map<Integer, Integer> descansa = new HashMap<>();
         List<Integer> paraRotan = List.of();
+        // Puestos que no almuerzan en un horario (Baños y Cajero de 12 a 13): su gente come más tarde.
+        List<AlmuerzoDto.Bloqueo> bloqueos = AlmuerzoService.validar(p.almuerzo() == null ? null : p.almuerzo().bloqueos());
+        java.util.function.BiPredicate<String, Integer> bloqueado = (puesto, k) -> bloqueos.stream().anyMatch(b ->
+                b.puestos().stream().anyMatch(x -> Nombres.clave(x).equals(Nombres.clave(puesto)))
+                        && !horas.get(k).isBefore(LocalTime.parse(b.desde())) && horas.get(k).isBefore(LocalTime.parse(b.hasta())));
         if (franja.isEmpty()) {
             avisos.add("No hay horarios en la franja de descansos: nadie descansa.");
         } else {
@@ -206,6 +212,9 @@ public class GeneradorService {
                     List<Integer> orden = new ArrayList<>();
                     for (int x = 0; x < paraFijos.size(); x++) orden.add(paraFijos.get((i + x) % paraFijos.size()));
                     for (int k : preferidos) if (!orden.contains(k)) orden.add(k);
+                    // Fuera de lo bloqueado para su puesto (si queda algo).
+                    String puestoFijo = e.getKey();
+                    if (orden.stream().anyMatch(k -> !bloqueado.test(puestoFijo, k))) orden.removeIf(k -> bloqueado.test(puestoFijo, k));
                     int elegido = orden.stream().filter(k -> !usados.contains(k)).findFirst().orElse(-1);
                     if (elegido < 0) {
                         elegido = paraFijos.get(i % paraFijos.size());
@@ -232,7 +241,9 @@ public class GeneradorService {
                 if (actual != null && hayDeVarios.test(actual)) continue;
                 List<Integer> candidatos = new ArrayList<>(paraFijos);
                 for (int k = franja.size() - 1; k >= 0; k--) if (!candidatos.contains(franja.get(k))) candidatos.add(franja.get(k));
-                candidatos.stream().filter(hayDeVarios::test).findFirst().ifPresent(k -> descansa.put(n, k));
+                String puestoFijo = e.getKey();
+                candidatos.stream().filter(hayDeVarios::test).filter(k -> !bloqueado.test(puestoFijo, k)).findFirst()
+                        .ifPresent(k -> descansa.put(n, k));
             }
             // Los de un puesto que abre tarde descansan mientras está abierto (antes están cubriendo a los
             // que rotan), de a uno y en horarios seguidos, para que nunca quede vacío. Si la franja no cae
@@ -240,7 +251,22 @@ public class GeneradorService {
             List<Integer> franjaRotan = paraRotan;
             // Por tandas: quién come en qué tanda (los de un puesto que abre tarde, antes de que abra).
             Map<Integer, List<Integer>> aTandas = new LinkedHashMap<>();
-            if (porTandas) duenos.values().stream().filter(l -> l.size() == 1).forEach(l -> aTandas.put(l.get(0), franjaRotan));
+            if (porTandas) {
+                for (Map.Entry<String, List<Integer>> e : duenos.entrySet()) {
+                    if (e.getValue().size() != 1) continue;
+                    // Con un bloqueo, en lo que queda de la franja (después); si todo está bloqueado, como siempre.
+                    List<Integer> libres = franja.stream().filter(k -> !bloqueado.test(e.getKey(), k)).toList();
+                    List<Integer> opciones = new ArrayList<>(franjaRotan.stream().filter(libres::contains).toList());
+                    for (int k : libres) if (!opciones.contains(k)) opciones.add(k);
+                    if (opciones.isEmpty()) {
+                        opciones = franjaRotan;
+                        avisos.add(e.getKey() + " no tiene horario de almuerzo fuera de lo bloqueado: come igual en la franja.");
+                    } else if (franjaRotan.stream().anyMatch(libres::contains)) {
+                        opciones = opciones.stream().filter(franjaRotan::contains).toList();
+                    }
+                    aTandas.put(e.getValue().get(0), opciones);
+                }
+            }
             for (Tarde t : tardes) {
                 if (t.abre() >= total) continue;
                 if (porTandas) {

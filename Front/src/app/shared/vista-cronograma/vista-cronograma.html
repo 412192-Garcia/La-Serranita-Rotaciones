@@ -44,11 +44,25 @@
             </button>
           </div>
         </div>
-        <app-tarjeta [tarjeta]="item()!.tarjeta" [cronograma]="cronograma().nombre" [etiqueta]="item()!.etiqueta" [nombre]="item()!.nombre" [tarea]="item()!.tarea" />
+        <app-tarjeta [tarjeta]="item()!.tarjeta" [cronograma]="cronograma().nombre" [etiqueta]="item()!.etiqueta" [nombre]="item()!.nombre" [tareas]="item()!.tareas" />
       </section>
     }
   } @else {
-    <section class="panel matriz">
+    @if (seguibles().length) {
+      <div class="seguir">
+        <label class="etiqueta" for="seguir">Seguir a</label>
+        <select id="seguir" (change)="seguir($event)">
+          <option value="">Nadie</option>
+          @for (s of seguibles(); track s.numero) {
+            <option [value]="s.numero" [selected]="seguido() === s.numero">{{ s.texto }}</option>
+          }
+        </select>
+        @if (seguido() != null) {
+          <span class="ayuda">Resaltado su recorrido del día.</span>
+        }
+      </div>
+    }
+    <section class="panel matriz" [class.siguiendo]="seguido() != null">
       <table>
         <thead>
           <tr>
@@ -59,30 +73,36 @@
           </tr>
         </thead>
         <tbody>
-          @for (p of cronograma().puestos; track $index) {
-            <tr>
+          @for (f of filas(); track $index) {
+            @let p = f.puesto;
+            <tr [class.sub]="f.parte > 1">
               <th>
                 @if (p.iniciaRotacion) {
-                  <span class="inicio" title="Inicia la rotación">*</span>
-                }{{ p.nombre }}
-                @if (p.nota) {
+                  <span class="inicio" title="Ahí arranca la rotación">*</span>
+                }{{ p.nombre }}@if (f.partes > 1) { {{ f.parte }}}
+                @if (p.nota && f.parte === 1) {
                   <span class="nota">{{ p.nota }}</span>
                 }
               </th>
-              @for (c of p.celdas; track $index; let i = $index) {
+              @for (c of f.celdas; track $index; let i = $index) {
                 @let e = estiloCelda(c);
-                @let pideRefuerzo = refuerzos().get(p.nombre)?.has(i);
+                @let pideRefuerzo = f.parte === 1 && refuerzos().get(p.nombre)?.has(i);
+                @let marca = marcaSeguido(c);
                 @if (pideRefuerzo && !c.trim()) {
                   <td class="refuerzo" title="Quedó sin nadie: pedí un refuerzo">Refuerzo</td>
                 } @else {
-                @let conRol = rolesDeCelda(p, i);
-                <td [style.background-color]="e.fondo" [style.color]="e.texto" [title]="nombresCelda(c)">
+                @let conRol = f.partes === 1 ? rolesDeCelda(p, i) : [];
+                <td [style.background-color]="e.fondo" [style.color]="e.texto" [title]="nombresCelda(c)" [class.seguido]="marca === 'si'" [class.atenuada]="marca === 'no'">
                   @if (conRol.length) {
                     @for (r of conRol; track r.numero) {
-                      <span class="rol-celda">{{ r.numero }} {{ r.rol }}</span>
+                      <span class="rol-celda">{{ quien(r.numero) }} {{ r.rol }}</span>
                     }
-                  } @else {
+                  } @else if (esCerrado(c) || !hayNombres()) {
                     {{ c }}
+                  } @else {
+                    @for (n of numerosDe(c); track n) {
+                      <span class="nombre-celda">{{ quien(n) }}</span>
+                    }
                   }
                   @if (pideRefuerzo) {
                     <span class="falta-uno" title="Falta gente: pedí un refuerzo">+ Refuerzo</span>
@@ -111,6 +131,6 @@
 
 <div class="zona-impresion">
   @for (it of aImprimir(); track it.clave) {
-    <app-tarjeta [tarjeta]="it.tarjeta" [cronograma]="cronograma().nombre" [etiqueta]="it.etiqueta" [nombre]="it.nombre" [tarea]="it.tarea" />
+    <app-tarjeta [tarjeta]="it.tarjeta" [cronograma]="cronograma().nombre" [etiqueta]="it.etiqueta" [nombre]="it.nombre" [tareas]="it.tareas" />
   }
 </div>

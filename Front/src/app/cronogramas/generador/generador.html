@@ -79,7 +79,10 @@
           @if (u.regla.empleados !== u.generales) {
             <span class="falta">No hay regla para {{ u.generales }}: se usó la más cercana.</span>
           }
-          <span class="ayuda-chica">Cuenta a los {{ u.generales }} que vinieron, con la Tirolesa adentro.</span>
+          <span class="ayuda-chica"
+            >Cuenta a los {{ u.generales - fantasmas() }} del parque@if (tiroleses()) {, sin los {{ tiroleses() }} de la Tirolesa}@if (fantasmas()) {, más
+              {{ fantasmas() }} por {{ cerradosHoy().join(', ') }} (cerrado hoy)}.</span
+          >
         } @else {
           <span class="ayuda-chica">Los fijos y la rueda están cargados a mano.</span>
         }
@@ -318,6 +321,24 @@
         </div>
       </div>
       <div class="simple-dato">
+        <span class="etiqueta">Tirolesa</span>
+        <div class="en-linea">
+          <span class="contador" role="group" aria-label="Cuántos van a la Tirolesa">
+            <button type="button" class="btn-cont" aria-label="Uno menos" [disabled]="tiroleses() <= 0" (click)="cambiarTiroleses(-1)">
+              <svg lucideMinus [strokeWidth]="2.5"></svg>
+            </button>
+            <strong>{{ tiroleses() }}</strong>
+            <button type="button" class="btn-cont" aria-label="Uno más" [disabled]="tiroleses() >= 10" (click)="cambiarTiroleses(1)">
+              <svg lucidePlus [strokeWidth]="2.5"></svg>
+            </button>
+          </span>
+          @if (tiroleses() > 0) {
+            <span>desde</span>
+            <input type="time" aria-label="Hora en que abre la Tirolesa" [value]="abreTirolesa() ?? pedido().descansoHasta" (change)="cambiarAbreTirolesa($event)" />
+          }
+        </div>
+      </div>
+      <div class="simple-dato">
         <span class="etiqueta">Horario</span>
         <div class="en-linea">
           <input type="time" aria-label="Desde" [value]="pedido().desde" (change)="cambiarYGenerar({ desde: valor($event) })" />
@@ -333,6 +354,13 @@
           <input type="time" aria-label="Almuerzo hasta" [value]="pedido().descansoHasta" (change)="cambiarYGenerar({ descansoHasta: valor($event) })" />
         </div>
       </div>
+      <div class="simple-dato">
+        <span class="etiqueta">Cantina</span>
+        <div class="opciones">
+          <button type="button" class="chip" [class.activa]="almuerzo().cantinaAbierta" (click)="cambiarAlmuerzo({ cantinaAbierta: true })">Abierta</button>
+          <button type="button" class="chip" [class.activa]="!almuerzo().cantinaAbierta" (click)="cambiarAlmuerzo({ cantinaAbierta: false })">Cerrada</button>
+        </div>
+      </div>
     </div>
     @if (resumen(); as r) {
       <ul class="resumen">
@@ -342,6 +370,14 @@
         }
         @if (r.cerrados.length) {
           <li><strong>Cerrados hoy:</strong> {{ r.cerrados.join(', ') }}.</li>
+        }
+        @for (b of almuerzo().bloqueos; track $index) {
+          @if (b.puestos.length) {
+            <li><strong>No almuerzan:</strong> {{ textoBloqueo(b) }}.</li>
+          }
+        }
+        @if (!almuerzo().cantinaAbierta && sinComida()) {
+          <li><strong>Cantina cerrada:</strong> {{ sinComida() }} sin comida, almuerzan al final.</li>
         }
       </ul>
     }
@@ -361,6 +397,10 @@
       Para cambiar qué puestos son fijos, el orden de la rueda o los horarios especiales sólo por hoy. Después tocá "Generar". Lo de siempre se
       carga en Configuración.
     </p>
+    <section class="panel bloque-almuerzo">
+      <span class="etiqueta"><svg lucideUtensils [strokeWidth]="2.25"></svg> Puestos que no almuerzan en un horario (sólo hoy)</span>
+      <app-bloqueos-almuerzo [bloqueos]="almuerzo().bloqueos" [puestos]="nombresCatalogo()" (cambio)="cambiarAlmuerzo({ bloqueos: $event })" />
+    </section>
     <ng-container [ngTemplateOutlet]="formulario" />
   </details>
 } @else {

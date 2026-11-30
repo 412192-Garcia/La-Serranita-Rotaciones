@@ -6,6 +6,7 @@ import org.example.laserranitarotaciones.model.dto.PresenteTareaDto;
 import org.example.laserranitarotaciones.model.dto.TareaAsignadaDto;
 import org.example.laserranitarotaciones.model.dto.TareaDto;
 import org.example.laserranitarotaciones.model.dto.TareaHechaDto;
+import org.example.laserranitarotaciones.model.entity.MomentoTarea;
 import org.example.laserranitarotaciones.repository.EmpleadoRepository;
 import org.example.laserranitarotaciones.repository.TareaHechaRepository;
 import org.example.laserranitarotaciones.repository.TareaRepository;
@@ -99,6 +100,51 @@ class TareaServiceTest {
 
         tareas.eliminar(plancha.id());
         assertThat(empleados.buscar(List.of(ana.id())).get(0).tareas()).isEmpty();
+    }
+
+    @Test
+    void lasPesadasLasHacenLosDeComodinYLasDeCierreSeRepartenAparte() {
+        TareaDto carretilla = tareas.crear(new TareaDto(null, "Mover la carretilla", 1, false, MomentoTarea.PESADA, "Mantenimiento", 1));
+        TareaDto basura = tareas.crear(new TareaDto(null, "Sacar la basura", 1, false, MomentoTarea.CIERRE, "Limpieza", 2));
+
+        Map<String, TareaAsignadaDto> r = tareas.repartir(new PedidoTareasDto(HOY, todos(), List.of(dani.id()))).stream()
+                .collect(Collectors.toMap(TareaAsignadaDto::nombre, t -> t));
+
+        // La pesada, sólo Dani (está en Comodín al abrir); la de cierre, cualquiera (aunque tenga una de apertura).
+        assertThat(r.get("Mover la carretilla").empleadoIds()).containsExactly(dani.id());
+        assertThat(r.get("Mover la carretilla").momento()).isEqualTo(MomentoTarea.PESADA);
+        assertThat(r.get("Sacar la basura").empleadoIds()).hasSize(1);
+        assertThat(r.get("Sacar la basura").grupo()).isEqualTo("Limpieza");
+        // Sin nadie en Comodín, la pesada queda sin hacer y se avisa.
+        Map<String, TareaAsignadaDto> sin = tareas.repartir(new PedidoTareasDto(HOY, todos(), List.of())).stream()
+                .collect(Collectors.toMap(TareaAsignadaDto::nombre, t -> t));
+        assertThat(sin.get("Mover la carretilla").empleadoIds()).isEmpty();
+        assertThat(sin.get("Mover la carretilla").aviso()).isEqualTo("Nadie queda en Comodín al abrir.");
+        assertThat(carretilla.id()).isNotNull();
+        assertThat(basura.prioridad()).isEqualTo(2);
+    }
+
+    @Test
+    void siNoAlcanzaLaGenteQuedanLasDeMenosPrioridad() {
+        // Sólo vino Carla: hace la de prioridad 1; la de 3 no se la da como segunda tarea, queda sin hacer.
+        tareaRepositorio.deleteAll();
+        tareas.crear(new TareaDto(null, "A barrer", 1, false, MomentoTarea.APERTURA, null, 3));
+        tareas.crear(new TareaDto(null, "Z abrir caja", 1, false, MomentoTarea.APERTURA, null, 1));
+
+        Map<String, TareaAsignadaDto> r = repartir(List.of(new PresenteTareaDto(carla.id(), null)));
+
+        assertThat(r.get("Z abrir caja").empleadoIds()).containsExactly(carla.id());
+        assertThat(r.get("A barrer").empleadoIds()).isEmpty();
+        assertThat(r.get("A barrer").aviso()).isEqualTo("Falta 1 persona.");
+        assertThat(tareas.historial(carla.id(), 30)).isEmpty();
+    }
+
+    @Test
+    void elHistorialMuestraLoQueHizoCadaUno() {
+        tareas.guardarHechas(HOY.minusDays(1), List.of(new TareaHechaDto(ordenar.id(), List.of(carla.id()))));
+        tareas.guardarHechas(HOY.minusDays(2), List.of(new TareaHechaDto(sopladora.id(), List.of(carla.id(), beto.id()))));
+
+        assertThat(tareas.historial(carla.id(), 3650)).extracting(t -> t.nombre()).containsExactly("Ordenar juegos", "Pasar la sopladora");
     }
 
     private List<PresenteTareaDto> todos() {

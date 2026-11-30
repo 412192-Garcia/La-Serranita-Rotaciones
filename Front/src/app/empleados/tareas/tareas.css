@@ -138,3 +138,78 @@ h2 {
     min-height: 44px;
   }
 }
+
+/* Secciones por cuándo se hacen, y grupos dentro. */
+.titulo-seccion {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.titulo-seccion h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+}
+
+.grupo-titulo {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.grupo {
+  width: 140px;
+}
+
+select.prioridad {
+  width: auto;
+  font-weight: 700;
+}
+
+select.prioridad.p1 {
+  color: #9b2c1f;
+}
+
+select.prioridad.p3 {
+  color: var(--color-text-muted);
+}
+
+.fila.baja .nombre-fila {
+  color: var(--color-text-secondary);
+}
+
+/* Cada tarea en dos renglones: el nombre (y borrar) arriba, lo demás abajo. */
+.lista .fila {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.lista .fila .nombre-fila {
+  min-width: 0;
+}
+
+.datos-fila {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-left: 10px;
+}
+
+.datos-fila select:not(.prioridad) {
+  width: auto;
+}
+
+.titulo-seccion,
+.grupo-titulo {
+  padding: 10px 16px 0;
+}

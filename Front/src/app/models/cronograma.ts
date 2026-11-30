@@ -84,6 +84,8 @@ export interface Presente {
   empleadoId: number;
   /** Lo que puede hacer hoy; null = todo lo que sabe. */
   puestosHoy: string[] | null;
+  /** Si trajo comida (false: come en la cantina). Sin dato: trajo. */
+  trajoComida?: boolean;
 }
 
 export interface PedidoSugerencia {
@@ -105,7 +107,8 @@ export interface Sugerencia {
 
 /** Descanso y Libre son filas del cronograma pero no puestos: nadie tiene que "saberlos". */
 export function noEsPuesto(nombre: string): boolean {
-  return ['descanso', 'libre'].includes(nombre.trim().toLowerCase());
+  const n = nombre.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  return ['descanso', 'libre', 'comodin'].includes(n);
 }
 
 /** Puestos de cada número del cronograma, sin Descanso ni Libre. */

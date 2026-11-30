@@ -10,7 +10,8 @@ import java.util.List;
  * rueda: los lugares por los que rotan, en orden; un lugar puede ser varios puestos que hace la misma
  * persona (Travesía, Búsqueda y Laberinto). coberturas: en los descansos de los que rotan, la persona
  * de un puesto fijo pasa a cubrir otro. abrenTarde: puestos que abren más tarde (Tirolesa a las 13:00, Casa
- * del zorrito de 16 a 17); mientras no están abiertos, su gente cubre el parque.
+ * del zorrito de 16 a 17); mientras no están abiertos, su gente cubre el parque. almuerzo: si abre la cantina y
+ * qué puestos no almuerzan en qué horario (puede ser null: cantina abierta, sin bloqueos).
  */
 public record PedidoGeneradorDto(
         String nombre,
@@ -24,7 +25,14 @@ public record PedidoGeneradorDto(
         List<Fijo> fijos,
         List<Lugar> rueda,
         List<Cobertura> coberturas,
-        List<AbreTarde> abrenTarde) {
+        List<AbreTarde> abrenTarde,
+        AlmuerzoDto almuerzo) {
+
+    public PedidoGeneradorDto(String nombre, Afluencia afluencia, int empleados, String desde, String hasta, int cada,
+                              String descansoDesde, String descansoHasta, List<Fijo> fijos, List<Lugar> rueda,
+                              List<Cobertura> coberturas, List<AbreTarde> abrenTarde) {
+        this(nombre, afluencia, empleados, desde, hasta, cada, descansoDesde, descansoHasta, fijos, rueda, coberturas, abrenTarde, null);
+    }
 
     public PedidoGeneradorDto(String nombre, Afluencia afluencia, int empleados, String desde, String hasta, int cada,
                               String descansoDesde, String descansoHasta, List<Fijo> fijos, List<Lugar> rueda,

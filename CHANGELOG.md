@@ -5,6 +5,32 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Tirolesa por día**: en Armar el día se dice cuántos van a la Tirolesa y desde qué hora abre (si no, al terminar
+  el almuerzo). Las reglas ya no la cuentan: eligen con la gente del parque (las que había se ajustaron solas: la de
+  19 con 3 en la Tirolesa pasó a ser la de 16). Hasta que abre, los tiroleses están en el parque o en Comodín; después
+  quedan fijos ahí.
+- **Armar el día más prolijo**: los que vinieron van en tarjetas de a dos columnas y lo del día (gente que se espera,
+  Tirolesa, cerrados) queda a la derecha, siempre a la vista, con un resumen y el botón de generar.
+- Arreglado: alguien con estrella en la Tirolesa podía quedar ahí solo antes de que abriera (a las 12:30). Ahora
+  sólo vuelve a su puesto si está cerrado un rato en el medio del día (Baños en el almuerzo).
+- Ya no se avisa cuando un puesto queda cerrado porque nadie de los que tocaba ahí lo sabe.
+- **Comodín**: la fila Libre pasa a llamarse Comodín (a disposición del encargado) y ya no se fuerza a nadie a un puesto.
+- **Puestos cerrados hoy**: en Armar el día se puede cerrar un puesto para todo el día. Para elegir la regla cuenta como
+  si tuviera a su gente, así no sobra nadie por cerrarlo.
+- **Almuerzo**: en cada uno de los que vinieron se marca si trajo comida o come en la cantina. En Configuración →
+  Almuerzo, si la cantina abre y qué puestos no almuerzan en un horario (Baños y Cajero de 12 a 13: comen más tarde).
+  Al generar el día se puede cambiar sólo por hoy. Con la cantina cerrada, los que no trajeron comida almuerzan en el
+  último turno y se avisa.
+- **Planilla**: con nombres (o apodos) en vez de números; un puesto que casi siempre tiene a dos (Cajero) va en dos
+  filas, Cajero 1 y Cajero 2 (los que tienen roles, como el Show, siguen igual); y "Seguir a" resalta el recorrido de
+  una persona.
+- **Tarjetas**: dicen con todas las letras dónde arranca la rotación ("desde ahí arrancás la rotación") y que el que la
+  arranca no espera a que lo cubran.
+- **Tareas**: además de las de antes de abrir, tareas pesadas (las hacen los de Comodín apenas abre) y de cierre. Cada
+  una con grupo (Limpieza, Mantenimiento) y prioridad: si no alcanza la gente, las de prioridad baja quedan sin hacer.
+  Configuración → Tareas las muestra por cuándo y por grupo, y en cada empleado está su historial de tareas.
+- Arreglo: después de mejorar el reparto, cada uno sigue con su número (antes se repartían de nuevo y alguien podía
+  terminar con el almuerzo de otro).
 - Arreglo: a quien hace dos puestos unidos en el almuerzo (Travesía + Búsqueda) ya no se lo cambia de lugar a medias;
   antes podía quedar en Entrada y en Búsqueda a la vez.
 - **Apodos**: cada empleado puede tener un apodo (hasta 30 letras). En las tarjetas, la planilla y los avisos del

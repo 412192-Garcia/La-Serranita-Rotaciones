@@ -1,6 +1,7 @@
 package org.example.laserranitarotaciones.service;
 
 import org.example.laserranitarotaciones.model.PlanRotacion;
+import org.example.laserranitarotaciones.model.dto.AlmuerzoDto;
 import org.example.laserranitarotaciones.model.dto.BorradorDto;
 import org.example.laserranitarotaciones.model.dto.CronogramaDto;
 import org.example.laserranitarotaciones.model.dto.PedidoGeneradorDto;
@@ -124,9 +125,9 @@ class GeneradorServiceTest {
         // Antes de abrir están en el parque, y en los almuerzos de los que rotan no queda nada vacío.
         for (int n : List.of(5, 6, 7, 8)) assertThat(lugar(c, n, 0)).isNotEqualTo("Tirolesa").isNotNull();
         // A las 11:00 la rueda está completa: no refuerzan ningún puesto, quedan en Libre.
-        assertThat(fila(c, "Libre").celdas().get(0)).isEqualTo("5-6-7-8");
+        assertThat(fila(c, Nombres.LIBRE).celdas().get(0)).isEqualTo("5-6-7-8");
         assertThat(fila(c, "Entrada").celdas().get(0)).doesNotContain("-");
-        assertThat(c.fijos()).doesNotContain("Libre");
+        assertThat(c.fijos()).doesNotContain(Nombres.LIBRE);
         for (String puesto : List.of("Entrada", "Canilla", "Minigolf", "Travesía", "Tobogán", "Carrera")) {
             for (int k : List.of(2, 3)) assertThat(fila(c, puesto).celdas().get(k)).as(puesto + " " + k).isNotEmpty();
         }
@@ -146,7 +147,7 @@ class GeneradorServiceTest {
         List<String> rueda = List.of("Entrada", "Canilla", "Minigolf", "Travesía", "Tobogán", "Carrera");
         for (String puesto : rueda) assertThat(fila(c, puesto).celdas().get(0)).as(puesto).isNotEmpty().isNotEqualTo("Cerrado");
         assertThat(lugar(c, 5, 0)).isIn(rueda);
-        assertThat(c.puestos()).noneMatch(p -> p.nombre().equals("Libre"));
+        assertThat(c.puestos()).noneMatch(p -> p.nombre().equals(Nombres.LIBRE));
 
         // Desde las 17 está en Fotos y se cierra un lugar de la rueda (uno solo), sin huecos que vayan rotando.
         assertThat(fila(c, "Fotos").celdas().get(13)).isEqualTo("5");
@@ -216,6 +217,20 @@ class GeneradorServiceTest {
                 assertThat(ahora).as(puesto + " a las " + c.horarios().get(k)).isNotEqualTo(antes);
             }
         }
+    }
+
+    @Test
+    void elDeBañosNoAlmuerzaEnSuHorarioBloqueado() {
+        // Almuerzo de 12 a 13 (12:00, 12:30, 13:00). Sin nada, Baños (fijo) come a las 13; si no puede de 13 a 14,
+        // come antes, dentro de la franja.
+        PedidoGeneradorDto base = pedido(10);
+        PedidoGeneradorDto p = new PedidoGeneradorDto(base.nombre(), base.afluencia(), 10, base.desde(), base.hasta(), base.cada(),
+                base.descansoDesde(), base.descansoHasta(), base.fijos(), base.rueda(), base.coberturas(), List.of(),
+                new AlmuerzoDto(true, List.of(new AlmuerzoDto.Bloqueo(List.of("Baños"), "13:00", "14:00"))));
+        CronogramaDto c = generador.generar(p).cronograma();
+        int deBanos = PlanRotacion.empleados(fila(c, "Baños").celdas().get(0)).get(0);
+        int k = cuandoDescansa(fila(c, "Descanso")).get(deBanos);
+        assertThat(c.horarios().get(k)).isIn("12:00", "12:30");
     }
 
     @Test

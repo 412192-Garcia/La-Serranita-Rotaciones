@@ -1,0 +1,35 @@
+@for (b of bloqueos(); track $index; let i = $index) {
+  <div class="bloqueo">
+    <div class="puestos">
+      <span class="que">No almuerzan</span>
+      @for (p of b.puestos; track p) {
+        <span class="puesto">
+          {{ p }}
+          <button type="button" class="quitar-puesto" [attr.aria-label]="'Sacar ' + p" (click)="quitarPuesto(i, p)">
+            <svg lucideX [strokeWidth]="2.5"></svg>
+          </button>
+        </span>
+      }
+      @if (paraAgregar(b).length) {
+        <select class="agregar-puesto" aria-label="Agregar un puesto" (change)="agregarPuesto(i, $event)">
+          <option value="">{{ b.puestos.length ? '+ otro puesto' : 'Elegí un puesto…' }}</option>
+          @for (p of paraAgregar(b); track p) {
+            <option [value]="p">{{ p }}</option>
+          }
+        </select>
+      }
+    </div>
+    <div class="horas">
+      <span>de</span>
+      <input type="time" aria-label="Desde" [value]="b.desde" (change)="cambiar(i, { desde: valor($event) })" />
+      <span>a</span>
+      <input type="time" aria-label="Hasta" [value]="b.hasta" (change)="cambiar(i, { hasta: valor($event) })" />
+      <button type="button" class="btn-quitar" aria-label="Quitar este horario" title="Quitar" (click)="quitar(i)">
+        <svg lucideX [strokeWidth]="2.5"></svg>
+      </button>
+    </div>
+  </div>
+}
+<button type="button" class="btn-secundario btn-chico agregar" (click)="agregar()">
+  <svg lucidePlus [strokeWidth]="2.5"></svg> Agregar horario sin almuerzo
+</button>

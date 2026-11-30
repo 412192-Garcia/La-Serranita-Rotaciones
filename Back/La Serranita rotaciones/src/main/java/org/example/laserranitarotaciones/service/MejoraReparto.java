@@ -31,6 +31,15 @@ final class MejoraReparto {
     /** porNumero: número del cronograma → quién lo hace. pesos: clave del puesto → peso de su prioridad. */
     static List<PuestoDto> mejorar(List<PuestoDto> puestos, Map<Integer, AsignadorService.Presente> porNumero,
                                    Map<String, Integer> pesos) {
+        return mejorar(puestos, porNumero, pesos, Set.of());
+    }
+
+    /**
+     * quietos: claves de puestos cuya gente no se cambia (los que tienen un horario sin almuerzo, como Cajero de 12 a
+     * 13): si no, el número que almuerza a las 12 podría terminar siendo el de una cajera.
+     */
+    static List<PuestoDto> mejorar(List<PuestoDto> puestos, Map<Integer, AsignadorService.Presente> porNumero,
+                                   Map<String, Integer> pesos, Set<String> quietos) {
         int total = puestos.isEmpty() ? 0 : puestos.get(0).celdas().size();
         List<List<Set<Integer>>> filas = new ArrayList<>();
         for (PuestoDto p : puestos) {
@@ -56,6 +65,8 @@ final class MejoraReparto {
                         if (pa == null || pb == null) continue;
                         List<Integer> fa = donde.get(a), fb = donde.get(b);
                         if (fa.equals(fb)) continue;
+                        if (java.util.stream.Stream.concat(fa.stream(), fb.stream())
+                                .anyMatch(f -> quietos.contains(Nombres.clave(puestos.get(f).nombre())))) continue;
                         int antes = costo(pa, fa, puestos, pesos) + costo(pb, fb, puestos, pesos);
                         int despues = costo(pa, fb, puestos, pesos) + costo(pb, fa, puestos, pesos);
                         if (despues >= antes) continue;
@@ -168,7 +179,8 @@ final class MejoraReparto {
                 Integer suya = null;
                 for (int f = 0; f < puestos.size(); f++) {
                     String c = Nombres.clave(puestos.get(f).nombre());
-                    if (quien.principales().contains(c) && quien.hoy().contains(c) && filas.get(f).get(kk).isEmpty()) suya = f;
+                    if (quien.principales().contains(c) && quien.hoy().contains(c) && filas.get(f).get(kk).isEmpty()
+                            && abiertoAntesYDespues(filas.get(f), kk)) suya = f;
                 }
                 if (suya == null) continue;
                 int pesoSuya = pesos.getOrDefault(Nombres.clave(puestos.get(suya).nombre()), Prioridad.MEDIA.peso());
@@ -195,6 +207,17 @@ final class MejoraReparto {
             nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas));
         }
         return nuevos;
+    }
+
+    /**
+     * Si el puesto tiene gente antes y después de ese horario: está cerrado un rato en el medio del día (Baños en el
+     * almuerzo). Uno que todavía no abrió (la Tirolesa a las 12:30) o que ya cerró (el Show después de las 17) no.
+     */
+    private static boolean abiertoAntesYDespues(List<Set<Integer>> fila, int k) {
+        boolean antes = false, despues = false;
+        for (int i = 0; i < k && !antes; i++) antes = !fila.get(i).isEmpty();
+        for (int i = k + 1; i < fila.size() && !despues; i++) despues = !fila.get(i).isEmpty();
+        return antes && despues;
     }
 
     /**
@@ -558,104 +581,6 @@ final class MejoraReparto {
     }
 
     /**
-     * Los que quedan en Libre no se quedan sin hacer nada. En cada horario, cada uno: si está en un puesto alguien
-     * que no está en su estrella y la puede hacer ahora, el de Libre toma ese puesto y el otro vuelve a su estrella
-     * (la cajera que sale va a Fotos y Nancy vuelve a Baños); si no, va a ayudar a su estrella; si no, al puesto
-     * que sabe más importante y con menos gente. Nunca a algo cerrado, que no sabe o en el almuerzo.
-     */
-    static List<PuestoDto> libresAyudan(List<PuestoDto> puestos, Map<Integer, AsignadorService.Presente> porNumero,
-                                        Map<String, Integer> pesos) {
-        return libresAyudan(puestos, porNumero, pesos, Set.of());
-    }
-
-    /** fijos: claves de puestos cuya gente no se cambia (Fotos con una persona hasta el cierre). */
-    static List<PuestoDto> libresAyudan(List<PuestoDto> puestos, Map<Integer, AsignadorService.Presente> porNumero,
-                                        Map<String, Integer> pesos, Set<String> fijos) {
-        int libre = -1;
-        for (int f = 0; f < puestos.size(); f++) if (Nombres.esLibre(puestos.get(f).nombre())) libre = f;
-        if (libre < 0) return puestos;
-        List<List<Set<Integer>>> filas = new ArrayList<>();
-        for (PuestoDto p : puestos) {
-            List<Set<Integer>> celdas = new ArrayList<>();
-            for (String c : p.celdas()) celdas.add(new LinkedHashSet<>(PlanRotacion.esCerrado(c) ? List.of() : PlanRotacion.empleados(c)));
-            filas.add(celdas);
-        }
-        java.util.function.BiPredicate<Integer, Integer> abierto = (f, k) -> !Nombres.noEsPuesto(puestos.get(f).nombre())
-                && k < puestos.get(f).celdas().size() && !PlanRotacion.esCerrado(puestos.get(f).celdas().get(k));
-        java.util.function.BiPredicate<Integer, Integer> sabe = (n, f) -> {
-            AsignadorService.Presente q = porNumero.get(n);
-            return q != null && q.hoy().contains(Nombres.clave(puestos.get(f).nombre()));
-        };
-        java.util.function.BiPredicate<Integer, Integer> esEstrella = (n, f) -> {
-            AsignadorService.Presente q = porNumero.get(n);
-            return q != null && q.principales().contains(Nombres.clave(puestos.get(f).nombre()));
-        };
-        boolean cambio = false;
-        int total = puestos.get(libre).celdas().size();
-        for (int k = 0; k < total; k++) {
-            for (int n : new ArrayList<>(filas.get(libre).get(k))) {
-                if (porNumero.get(n) == null || !enUnaSolaFila(filas, n, k)) continue;
-                int destino = -1, devuelto = -1, estrella = -1;
-                // 1. Toma el puesto de uno que así vuelve a su estrella, si ese puesto es al menos tan importante
-                // como la estrella propia (una cajera libre vuelve al Cajero; no va a Pecera).
-                int pesoSuyo = -1;
-                for (int f = 0; f < puestos.size(); f++) {
-                    if (abierto.test(f, k) && esEstrella.test(n, f) && sabe.test(n, f)) pesoSuyo = Math.max(pesoSuyo, peso(pesos, puestos.get(f)));
-                }
-                for (int f = 0; f < puestos.size() && destino < 0; f++) {
-                    if (!abierto.test(f, k) || !sabe.test(n, f) || filas.get(f).get(k).size() != 1
-                            || fijos.contains(Nombres.clave(puestos.get(f).nombre())) || peso(pesos, puestos.get(f)) < pesoSuyo) continue;
-                    int o = filas.get(f).get(k).iterator().next();
-                    if (esEstrella.test(o, f) || !enUnaSolaFila(filas, o, k)) continue;
-                    for (int s = 0; s < puestos.size(); s++) {
-                        if (s != f && abierto.test(s, k) && esEstrella.test(o, s) && sabe.test(o, s)) {
-                            destino = f;
-                            devuelto = o;
-                            estrella = s;
-                            break;
-                        }
-                    }
-                }
-                // 2. Su estrella; 3. lo que sabe, lo más importante y con menos gente.
-                if (destino < 0) {
-                    int mejor = -1;
-                    for (int f = 0; f < puestos.size(); f++) {
-                        if (!abierto.test(f, k) || !sabe.test(n, f)) continue;
-                        if (esEstrella.test(n, f)) {
-                            mejor = f;
-                            break;
-                        }
-                        if (mejor < 0 || compararAyuda(f, mejor, filas, puestos, pesos, k) < 0) mejor = f;
-                    }
-                    destino = mejor;
-                }
-                if (destino < 0) continue;
-                filas.get(libre).get(k).remove(n);
-                filas.get(destino).get(k).add(n);
-                if (devuelto >= 0) {
-                    filas.get(destino).get(k).remove(devuelto);
-                    filas.get(estrella).get(k).add(devuelto);
-                }
-                cambio = true;
-            }
-        }
-        if (!cambio) return puestos;
-        List<PuestoDto> nuevos = new ArrayList<>();
-        for (int f = 0; f < puestos.size(); f++) {
-            PuestoDto p = puestos.get(f);
-            List<String> celdas = new ArrayList<>();
-            for (int k = 0; k < p.celdas().size(); k++) {
-                String antes = p.celdas().get(k);
-                Set<Integer> s = filas.get(f).get(k);
-                celdas.add(PlanRotacion.esCerrado(antes) || (s.isEmpty() && PlanRotacion.empleados(antes).isEmpty()) ? antes
-                        : s.stream().sorted().map(String::valueOf).collect(Collectors.joining("-")));
-            }
-            nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas, p.roles()));
-        }
-        return nuevos;
-    }
-
-    /**
      * Un puesto que abre tarde con una persona y queda abierto hasta el cierre (Fotos desde las 17) lo hace la misma
      * persona todo ese rato: no rota por una media hora. Se elige a alguien que lo sabe, el que menos falta hace
      * donde está (ya en el puesto, en Libre, de a varios, en uno de prioridad baja). Si al sacarlo queda un puesto
@@ -904,6 +829,56 @@ final class MejoraReparto {
     }
 
     /**
+     * Con la cantina cerrada, los que no trajeron comida (sinComida: sus números) almuerzan en el último turno: si a
+     * esa hora están en Comodín o en un puesto donde queda otro, almuerzan ahí y en su turno de antes pasan a Comodín.
+     */
+    static List<PuestoDto> comerAlFinal(List<PuestoDto> puestos, Set<Integer> sinComida) {
+        int descanso = -1, comodin = -1;
+        for (int f = 0; f < puestos.size(); f++) {
+            if (Nombres.esDescanso(puestos.get(f).nombre())) descanso = f;
+            if (Nombres.esLibre(puestos.get(f).nombre())) comodin = f;
+        }
+        if (descanso < 0 || comodin < 0 || sinComida.isEmpty()) return puestos;
+        List<List<Set<Integer>>> filas = new ArrayList<>();
+        for (PuestoDto p : puestos) {
+            List<Set<Integer>> celdas = new ArrayList<>();
+            for (String c : p.celdas()) celdas.add(new LinkedHashSet<>(PlanRotacion.esCerrado(c) ? List.of() : PlanRotacion.empleados(c)));
+            filas.add(celdas);
+        }
+        int ultimo = -1;
+        for (int k = 0; k < filas.get(descanso).size(); k++) if (!filas.get(descanso).get(k).isEmpty()) ultimo = k;
+        if (ultimo < 0) return puestos;
+        boolean cambio = false;
+        for (int n : sinComida) {
+            int antes = -1;
+            for (int k = 0; k < filas.get(descanso).size(); k++) if (filas.get(descanso).get(k).contains(n)) antes = k;
+            if (antes < 0 || antes == ultimo) continue;
+            int donde = -1;
+            for (int f = 0; f < puestos.size(); f++) if (f != descanso && filas.get(f).get(ultimo).contains(n)) donde = f;
+            if (donde < 0 || (donde != comodin && filas.get(donde).get(ultimo).size() < 2) || !enUnaSolaFila(filas, n, ultimo)) continue;
+            filas.get(donde).get(ultimo).remove(n);
+            filas.get(descanso).get(ultimo).add(n);
+            filas.get(descanso).get(antes).remove(n);
+            filas.get(comodin).get(antes).add(n);
+            cambio = true;
+        }
+        if (!cambio) return puestos;
+        List<PuestoDto> nuevos = new ArrayList<>();
+        for (int f = 0; f < puestos.size(); f++) {
+            PuestoDto p = puestos.get(f);
+            List<String> celdas = new ArrayList<>();
+            for (int k = 0; k < p.celdas().size(); k++) {
+                String antes = p.celdas().get(k);
+                Set<Integer> s = filas.get(f).get(k);
+                celdas.add(PlanRotacion.esCerrado(antes) || (s.isEmpty() && PlanRotacion.empleados(antes).isEmpty()) ? antes
+                        : s.stream().sorted().map(String::valueOf).collect(Collectors.joining("-")));
+            }
+            nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas, p.roles()));
+        }
+        return nuevos;
+    }
+
+    /**
      * En la rueda nadie hace el mismo puesto dos medias horas seguidas (salvo que sea su estrella): si pasa, en el
      * segundo horario se cambia con uno de otro puesto de la rueda que sepa el suyo, siempre que el cambio no deje
      * a ninguno de los dos repitiendo. rueda: claves de los puestos que rotan.
@@ -961,15 +936,6 @@ final class MejoraReparto {
             nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas.get(f), p.roles()));
         }
         return nuevos;
-    }
-
-    /** Para ayudar: primero el puesto más importante; a igualdad, el que tiene menos gente. */
-    private static int compararAyuda(int a, int b, List<List<Set<Integer>>> filas, List<PuestoDto> puestos,
-                                     Map<String, Integer> pesos, int k) {
-        int pa = pesos.getOrDefault(Nombres.clave(puestos.get(a).nombre()), Prioridad.MEDIA.peso());
-        int pb = pesos.getOrDefault(Nombres.clave(puestos.get(b).nombre()), Prioridad.MEDIA.peso());
-        if (pa != pb) return Integer.compare(pb, pa);
-        return Integer.compare(filas.get(a).get(k).size(), filas.get(b).get(k).size());
     }
 
     /** Los que sobran en ese horario: en Libre, o en una celda con otros. {número, fila}. */
