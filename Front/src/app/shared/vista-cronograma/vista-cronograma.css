@@ -89,50 +89,174 @@
   text-align: center;
 }
 
-/* Matriz densa: scroll horizontal */
+/* Planilla y recorridos: una grilla con scroll horizontal; la primera columna queda a la vista. */
 .matriz {
+  --ancho-puesto: 134px;
+  --ancho-hora: 64px;
   overflow-x: auto;
   padding: 0;
 }
 
-table {
-  border-collapse: collapse;
-  font-size: 0.85rem;
+/* Cada puesto ocupa dos medias filas: así un puesto compartido se parte por la mitad. */
+.grilla {
+  display: grid;
+  grid-auto-rows: minmax(17px, auto);
+  grid-template-rows: 34px;
   width: 100%;
+  min-width: calc(var(--ancho-puesto) + var(--horas) * var(--ancho-hora));
+  font-size: 0.76rem;
 }
 
-th,
-td {
-  border: 1px solid var(--color-border);
-  padding: 6px 8px;
-  text-align: center;
-  white-space: nowrap;
+.recorridos {
+  --ancho-hora: 84px;
+  grid-auto-rows: minmax(40px, auto);
 }
 
-thead th {
+.esquina,
+.hora {
+  grid-row: 1;
   background: var(--color-bg-soft);
+}
+
+.esquina {
+  grid-column: 1;
+}
+
+.hora {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-tbody th {
-  text-align: left;
-  background: var(--color-bg-soft);
+.zona {
+  grid-column: 1 / -1;
+  padding: 7px 14px 5px;
+  background: color-mix(in srgb, var(--color-primary) 6%, white);
+  color: var(--color-primary-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.zona span {
+  position: sticky;
+  left: 14px;
+}
+
+.renglon {
+  grid-column: 1 / -1;
+  border-top: 1px solid #f0f2f4;
+}
+
+.puesto {
   position: sticky;
   left: 0;
+  z-index: 2;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 4px 4px 12px;
+  border-top: 1px solid #f0f2f4;
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.esquina {
+  position: sticky;
+  left: 0;
+  z-index: 2;
 }
 
 .inicio {
-  font-weight: 800;
+  margin-right: 2px;
   color: var(--color-accent);
 }
 
 .nota {
-  display: block;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 400;
   color: var(--color-text-muted);
-  white-space: normal;
-  max-width: 220px;
+}
+
+.cerrado {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c5cbd3;
+  font-weight: 700;
+}
+
+.bloque {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin: 2px 1.5px;
+  padding: 1px 2px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* Al desplazarse, el nombre de un recuadro largo queda a la vista. */
+.textos {
+  position: sticky;
+  left: calc(var(--ancho-puesto) + 8px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.textos {
+  overflow-wrap: anywhere;
+}
+
+.menor {
+  font-size: 0.82em;
+  font-weight: 500;
+}
+
+.grupo {
+  background: #eef1f4;
+  color: var(--color-text-secondary);
+  font-size: 0.94em;
+}
+
+.refuerzo,
+.falta-uno {
+  background: repeating-linear-gradient(45deg, #fff4e5, #fff4e5 6px, #ffe2bf 6px, #ffe2bf 12px);
+  color: #9a4b00;
+}
+
+.falta-uno {
+  margin-top: 2px;
+  padding: 0 4px;
+  font-size: 0.85em;
+}
+
+.bloque.sobre {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.bloque.seguido {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.bloque.atenuado {
+  opacity: 0.22;
+}
+
+.punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
 }
 
 .en-entrenamiento {
@@ -143,6 +267,8 @@ tbody th {
 }
 
 .leyenda {
+  display: flex;
+  gap: 16px;
   margin: 0;
   padding: 8px 12px;
   font-size: 0.78rem;
@@ -185,48 +311,6 @@ tbody th {
   }
 }
 
-.rol-celda {
-  display: block;
-  font-size: 0.8em;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-td.refuerzo {
-  background: repeating-linear-gradient(45deg, #fff4e5, #fff4e5 6px, #ffe2bf 6px, #ffe2bf 12px);
-  color: #9a4b00;
-  font-size: 0.8em;
-  font-weight: 700;
-}
-
-/* Celda con gente a la que le falta alguien: se pide un refuerzo. */
-.falta-uno {
-  display: block;
-  margin-top: 2px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: repeating-linear-gradient(45deg, #fff4e5, #fff4e5 6px, #ffe2bf 6px, #ffe2bf 12px);
-  color: #9a4b00;
-  font-size: 0.8em;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* Nombres en las celdas: uno por renglón. */
-.nombre-celda {
-  display: block;
-  white-space: nowrap;
-  font-size: 0.82em;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-/* Cajero 2: la fila de abajo, pegada a la de arriba. */
-tr.sub th {
-  font-weight: 600;
-}
-
 /* Seguir a alguien: su recorrido resaltado, lo demás atenuado. */
 .seguir {
   display: flex;
@@ -240,28 +324,16 @@ tr.sub th {
   min-width: 220px;
 }
 
-.seguir .ayuda {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-}
-
-td.atenuada {
-  opacity: 0.18;
-}
-
-td.seguido {
-  outline: 3px solid #111827;
-  outline-offset: -3px;
-  font-weight: 800;
-}
-
-@media print {
-  .seguir {
-    display: none;
+@media (max-width: 600px) {
+  .matriz {
+    --ancho-puesto: 112px;
   }
 
-  td.atenuada {
-    opacity: 1;
+  .puesto {
+    padding-left: 10px;
+  }
+
+  .pestanas button {
+    padding: 9px 10px;
   }
 }

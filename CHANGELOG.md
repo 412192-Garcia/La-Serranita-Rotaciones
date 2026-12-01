@@ -5,6 +5,9 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Planilla más linda**: colores suaves, puestos por zonas (fijos, los que abren más tarde, rotación, comodín y
+  descanso) y un recuadro por persona, unido mientras sigue en el mismo puesto o cuando hace varios a la vez.
+- **Recorridos**: pestaña nueva con una fila por persona y todo su día.
 - **Rotaciones en orden**: con los puestos ya cubiertos, se acomoda quién hace cada uno para que cada persona pase al
   siguiente del recorrido, sin repetir ni ir y volver, siempre que se pueda.
 - Con dos personas para Travesía, Búsqueda y Laberinto, Búsqueda va mitad y mitad (antes la hacía una sola).
@@ -12,6 +15,8 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
   dos libres a las 13). Si igual no alcanza, quien está en Travesía y Búsqueda suma Laberinto, como en las reglas.
 - Arreglado el orden de la rueda: el puesto donde arranca la rotación salía de su lugar y pasaba al principio (Búsqueda
   quedaba lejos de Travesía y Laberinto). Ahora va donde le toca en el orden de rotación y sólo se marca con *.
+- **Puestos compartidos en la planilla**: cuando uno cuida Travesía + Búsqueda y otro Búsqueda + Laberinto, Búsqueda es
+  una sola fila. Va mitad y mitad con el color de cada uno, sin nombres (están en Travesía y Laberinto), y las filas van pegadas.
 - **La regla manda**: al final del reparto se controla cada media hora contra la regla. Si algo que la regla abre quedó
   sin cubrir y hay cómo, se cubre (primero lo más importante, moviendo lo menos posible). Nadie va a un puesto que no
   sabe o que hoy no puede, ni se pone más gente de la que dice la regla: los de más quedan en Comodín.

@@ -35,3 +35,16 @@ function esOscuro(hex: string): boolean {
   const b = parseInt(hex.slice(5, 7), 16);
   return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }
+
+/** Los mismos tonos, suaves, para la planilla y los recorridos. En el mismo orden que PALETA. */
+const SUAVES = [
+  '#b7ecaa', '#fff09a', '#b4bdf0', '#ffc67d', '#a9eef0', '#dfc588', '#d9a59c', '#ffaca4', '#8fc99d', '#f9b9f4',
+  '#ff9dbd', '#93c6fb', '#daf7c9', '#ccb5fa', '#fcdcc2', '#86d1c8', '#dfe08a', '#c8cdd4', '#fbd0e1', '#c3e6fb',
+];
+
+/** Un color suave por número, con el texto del mismo tono bien oscuro. */
+export function estiloSuave(numero: number): { fondo: string; texto: string } {
+  const fondo = SUAVES[(numero - 1) % SUAVES.length];
+  const oscuro = [1, 3, 5].map((i) => Math.round(parseInt(fondo.slice(i, i + 2), 16) * 0.28).toString(16).padStart(2, '0'));
+  return { fondo, texto: '#' + oscuro.join('') };
+}

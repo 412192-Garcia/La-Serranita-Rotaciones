@@ -6,6 +6,9 @@
     <button type="button" [class.activa]="vista() === 'planilla'" (click)="vista.set('planilla')">
       <svg lucideTable [strokeWidth]="2.25"></svg> Planilla
     </button>
+    <button type="button" [class.activa]="vista() === 'recorridos'" (click)="vista.set('recorridos')">
+      <svg lucideRoute [strokeWidth]="2.25"></svg> Recorridos
+    </button>
   </nav>
 
   @if (vista() === 'tarjetas') {
@@ -47,7 +50,8 @@
         <app-tarjeta [tarjeta]="item()!.tarjeta" [cronograma]="cronograma().nombre" [etiqueta]="item()!.etiqueta" [nombre]="item()!.nombre" [tareas]="item()!.tareas" />
       </section>
     }
-  } @else {
+  } @else if (vista() === 'planilla') {
+    @let pl = planilla();
     @if (seguibles().length) {
       <div class="seguir">
         <label class="etiqueta" for="seguir">Seguir a</label>
@@ -57,66 +61,66 @@
             <option [value]="s.numero" [selected]="seguido() === s.numero">{{ s.texto }}</option>
           }
         </select>
-        @if (seguido() != null) {
-          <span class="ayuda">Resaltado su recorrido del día.</span>
-        }
       </div>
     }
-    <section class="panel matriz" [class.siguiendo]="seguido() != null">
-      <table>
-        <thead>
-          <tr>
-            <th>Puesto</th>
-            @for (h of cronograma().horarios; track $index) {
-              <th>{{ h }}</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (f of filas(); track $index) {
-            @let p = f.puesto;
-            <tr [class.sub]="f.parte > 1">
-              <th>
-                @if (p.iniciaRotacion) {
-                  <span class="inicio" title="Ahí arranca la rotación">*</span>
-                }{{ p.nombre }}@if (f.partes > 1) { {{ f.parte }}}
-                @if (p.nota && f.parte === 1) {
-                  <span class="nota">{{ p.nota }}</span>
-                }
-              </th>
-              @for (c of f.celdas; track $index; let i = $index) {
-                @let e = estiloCelda(c);
-                @let pideRefuerzo = f.parte === 1 && refuerzos().get(p.nombre)?.has(i);
-                @let marca = marcaSeguido(c);
-                @if (pideRefuerzo && !c.trim()) {
-                  <td class="refuerzo" title="Quedó sin nadie: pedí un refuerzo">Refuerzo</td>
-                } @else {
-                @let conRol = f.partes === 1 ? rolesDeCelda(p, i) : [];
-                <td [style.background-color]="e.fondo" [style.color]="e.texto" [title]="nombresCelda(c)" [class.seguido]="marca === 'si'" [class.atenuada]="marca === 'no'">
-                  @if (conRol.length) {
-                    @for (r of conRol; track r.numero) {
-                      <span class="rol-celda">{{ quien(r.numero) }} {{ r.rol }}</span>
-                    }
-                  } @else if (esCerrado(c) || !hayNombres()) {
-                    {{ c }}
-                  } @else {
-                    @for (n of numerosDe(c); track n) {
-                      <span class="nombre-celda">{{ quien(n) }}</span>
-                    }
-                  }
-                  @if (pideRefuerzo) {
-                    <span class="falta-uno" title="Falta gente: pedí un refuerzo">+ Refuerzo</span>
-                  }
-                </td>
-                }
+    <section class="panel matriz">
+      <div class="grilla" [style.--horas]="cronograma().horarios.length" [style.grid-template-columns]="columnas()" (mouseleave)="sobre.set(null)">
+        <div class="esquina"></div>
+        @for (h of cronograma().horarios; track $index; let i = $index) {
+          <div class="hora" [style.grid-column]="i + 2">{{ h }}</div>
+        }
+        @for (z of pl.zonas; track z.zona) {
+          <div class="zona" [style.grid-row]="z.linea"><span>{{ z.nombre }}</span></div>
+          @for (f of z.filas; track f.linea) {
+            <div class="renglon" [style.grid-row]="f.linea + ' / span 2'"></div>
+            <div class="puesto" [style.grid-row]="f.linea + ' / span 2'">
+              <span>
+                @if (f.puesto.iniciaRotacion) {
+                  <b class="inicio" title="Ahí arranca la rotación">*</b>
+                }{{ f.puesto.nombre }}@if (f.partes > 1) { {{ f.parte }}}
+              </span>
+              @if (f.puesto.nota && f.parte === 1) {
+                <span class="nota">{{ f.puesto.nota }}</span>
               }
-            </tr>
+            </div>
+            @for (k of f.cerrados; track k) {
+              <div class="cerrado" title="Cerrado" [style.grid-row]="f.linea + ' / span 2'" [style.grid-column]="k + 2">·</div>
+            }
           }
-        </tbody>
-      </table>
-      @if (hayInicio()) {
-        <p class="leyenda">* Ahí arranca la rotación.</p>
-      }
+        }
+        @for (b of pl.bloques; track b.clave) {
+          @let e = b.numero != null ? estiloSuave(b.numero) : null;
+          <div
+            class="bloque"
+            [class.grupo]="b.numero == null"
+            [class.refuerzo]="b.falta && !b.numeros.length"
+            [class.seguido]="seguido() != null && b.numeros.includes(seguido()!)"
+            [class.atenuado]="seguido() != null && !b.numeros.includes(seguido()!)"
+            [class.sobre]="sobre() != null && b.numeros.includes(sobre()!)"
+            [style.grid-row]="b.linea + ' / span ' + b.alto"
+            [style.grid-column]="b.col + 2 + ' / span ' + b.ancho"
+            [style.background-color]="e?.fondo"
+            [style.color]="e?.texto"
+            [title]="b.titulo"
+            (mouseenter)="sobre.set(b.numero)"
+          >
+            <span class="textos">
+              @for (t of b.textos; track $index) {
+                <span [class.menor]="$index > 0 && b.numero != null">{{ t }}</span>
+              }
+              @if (b.falta && b.numeros.length) {
+                <span class="falta-uno" title="Falta gente: pedí un refuerzo">+ Refuerzo</span>
+              }
+            </span>
+          </div>
+        }
+      </div>
+      <p class="leyenda">
+        @if (pl.hayInicio) {
+          <span>* Ahí arranca la rotación.</span>
+        }
+        <span>· Cerrado.</span>
+      </p>
     </section>
     @if (acompanantes().length) {
       <section class="panel en-entrenamiento">
@@ -126,6 +130,35 @@
         }
       </section>
     }
+  } @else {
+    <section class="panel matriz">
+      <div class="grilla recorridos" [style.--horas]="cronograma().horarios.length" [style.grid-template-columns]="columnas()">
+        <div class="esquina"></div>
+        @for (h of cronograma().horarios; track $index; let i = $index) {
+          <div class="hora" [style.grid-column]="i + 2">{{ h }}</div>
+        }
+        @for (r of recorridos(); track r.numero; let i = $index) {
+          @let e = estiloSuave(r.numero);
+          <div class="renglon" [style.grid-row]="i + 2"></div>
+          <div class="puesto" [style.grid-row]="i + 2">
+            <span><i class="punto" [style.background-color]="e.fondo"></i>{{ r.nombre }}</span>
+          </div>
+          @for (t of r.tramos; track t.col) {
+            <div
+              class="bloque"
+              [class.grupo]="t.aparte"
+              [style.grid-row]="i + 2"
+              [style.grid-column]="t.col + 2 + ' / span ' + t.ancho"
+              [style.background-color]="t.aparte ? null : e.fondo"
+              [style.color]="t.aparte ? null : e.texto"
+              [title]="r.nombre + ': ' + t.titulo"
+            >
+              <span class="textos">{{ t.texto }}</span>
+            </div>
+          }
+        }
+      </div>
+    </section>
   }
 </div>
 

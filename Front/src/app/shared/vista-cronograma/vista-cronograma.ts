@@ -1,13 +1,14 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { clavePuesto } from '../../models/empleado';
 import { PuestoService } from '../../services/puesto.service';
-import { LucideIdCard, LucidePrinter, LucideTable } from '@lucide/angular';
-import { Cronograma, noEsPuesto, rolesDeCelda, Tarjeta } from '../../models/cronograma';
+import { LucideIdCard, LucidePrinter, LucideRoute, LucideTable } from '@lucide/angular';
+import { Cronograma, rolesDeCelda, Tarjeta } from '../../models/cronograma';
 import { TarjetaEmpleado } from '../tarjeta/tarjeta';
 import { LineaTarea } from '../../models/tarea';
-import { esCerrado, estiloCelda } from '../colores';
+import { estiloSuave } from '../colores';
+import { armarPlanilla, armarRecorridos } from './planilla';
 
-type Vista = 'tarjetas' | 'planilla';
+type Vista = 'tarjetas' | 'planilla' | 'recorridos';
 
 /** La tarjeta de alguien en entrenamiento: se arma con la de quien acompaña. */
 export interface TarjetaAcompanante {
@@ -17,20 +18,6 @@ export interface TarjetaAcompanante {
   tarjeta: Tarjeta;
   tareas?: LineaTarea[];
 }
-
-/**
- * Una fila de la planilla. Un puesto sin roles que casi siempre tiene a dos (Cajero) va en dos filas, Cajero 1 y
- * Cajero 2, cada persona siempre en la misma: parte 1..partes. celdas: lo de esa fila en cada horario.
- */
-interface Fila {
-  puesto: Cronograma['puestos'][number];
-  parte: number;
-  partes: number;
-  celdas: string[];
-}
-
-/** Desde cuántos horarios con dos o más un puesto se parte en filas (así un rato del almuerzo no lo parte). */
-const HORARIOS_PARA_PARTIR = 3;
 
 /** Una tarjeta para mostrar o imprimir. etiqueta reemplaza al número (acompañantes). */
 interface Item {
@@ -45,7 +32,7 @@ interface Item {
 /** Tarjetas de los empleados y planilla de un cronograma, con impresión. */
 @Component({
   selector: 'app-vista-cronograma',
-  imports: [TarjetaEmpleado, LucideIdCard, LucidePrinter, LucideTable],
+  imports: [TarjetaEmpleado, LucideIdCard, LucidePrinter, LucideRoute, LucideTable],
   templateUrl: './vista-cronograma.html',
   styleUrl: './vista-cronograma.css',
 })
@@ -62,7 +49,7 @@ export class VistaCronograma {
   /** Se abrió la impresión (para guardar lo que se hizo hoy). */
   imprimio = output<void>();
 
-  readonly estiloCelda = estiloCelda;
+  readonly estiloSuave = estiloSuave;
   /** Clave del puesto → sus roles (Zorrito, Presentador) y cómo se llama el resto (Ayudante). */
   private conRoles = signal<Map<string, { roles: string[]; resto: string | null }>>(new Map());
 
@@ -74,7 +61,6 @@ export class VistaCronograma {
 
   /** Número a seguir en la planilla (su recorrido queda resaltado). */
   seguido = signal<number | null>(null);
-  hayNombres = computed(() => this.nombres().size > 0);
   /** A quiénes se puede seguir: cada número, con su nombre si se sabe. */
   seguibles = computed(() =>
     (this.cronograma().tarjetas ?? []).map((t) => ({
@@ -83,70 +69,24 @@ export class VistaCronograma {
     })),
   );
 
-  /** Las filas de la planilla: los puestos sin roles que casi siempre tienen a dos o más, partidos en filas. */
-  filas = computed<Fila[]>(() => {
-    const filas: Fila[] = [];
-    for (const p of this.cronograma().puestos) {
-      const conRoles = this.conRoles().has(clavePuesto(p.nombre));
-      const numeros = p.celdas.map((c) => this.numerosDe(c));
-      const partes = Math.max(1, ...numeros.map((n) => n.length));
-      const conVarios = numeros.filter((n) => n.length > 1).length;
-      // Comodín y Descanso no se parten: son una lista de quiénes están ahí.
-      if (conRoles || noEsPuesto(p.nombre) || partes < 2 || conVarios < HORARIOS_PARA_PARTIR) {
-        filas.push({ puesto: p, parte: 1, partes: 1, celdas: p.celdas });
-        continue;
-      }
-      // Cada uno en la fila donde estuvo antes; los nuevos, en la primera libre.
-      const filaDe = new Map<number, number>();
-      const celdas: string[][] = Array.from({ length: partes }, () => []);
-      p.celdas.forEach((c, k) => {
-        if (esCerrado(c)) {
-          celdas.forEach((fila) => fila.push(c));
-          return;
-        }
-        const ocupadas: (number | null)[] = Array(partes).fill(null);
-        const nums = numeros[k];
-        for (const n of nums) {
-          const antes = filaDe.get(n);
-          if (antes != null && ocupadas[antes] == null) ocupadas[antes] = n;
-        }
-        for (const n of nums) {
-          if (ocupadas.includes(n)) continue;
-          const libre = ocupadas.findIndex((x) => x == null);
-          ocupadas[libre] = n;
-        }
-        ocupadas.forEach((n, i) => {
-          if (n != null) filaDe.set(n, i);
-          celdas[i].push(n == null ? '' : String(n));
-        });
-      });
-      celdas.forEach((c, i) => filas.push({ puesto: p, parte: i + 1, partes, celdas: c }));
-    }
-    return filas;
-  });
-
-  readonly esCerrado = esCerrado;
-
-  numerosDe(celda: string): number[] {
-    if (esCerrado(celda)) return [];
-    return celda
-      .split('-')
-      .map((n) => n.trim())
-      .filter((n) => /^\d+$/.test(n))
-      .map(Number);
-  }
-
   /** El nombre (o apodo) de ese número, o el número si no se sabe. */
   quien(numero: number): string {
     return this.nombres().get(numero) ?? String(numero);
   }
 
-  /** Siguiendo a alguien: 'si' en sus celdas, 'no' en las demás; null si no se sigue a nadie. */
-  marcaSeguido(celda: string): 'si' | 'no' | null {
-    const s = this.seguido();
-    if (s == null) return null;
-    return this.numerosDe(celda).includes(s) ? 'si' : 'no';
-  }
+  /** Las filas por zona y los recuadros de la planilla. */
+  planilla = computed(() =>
+    armarPlanilla(this.cronograma(), {
+      quien: (n) => this.quien(n),
+      conRoles: (p) => this.conRoles().has(clavePuesto(p)),
+      roles: (p, k) => this.rolesDeCelda(p, k),
+      falta: (p, k) => !!this.refuerzos().get(p)?.has(k),
+    }),
+  );
+  recorridos = computed(() => armarRecorridos(this.cronograma(), (n) => this.quien(n)));
+  columnas = computed(() => `var(--ancho-puesto) repeat(${this.cronograma().horarios.length}, minmax(0, 1fr))`);
+  /** Sobre quién está el mouse: se marcan sus recuadros. */
+  sobre = signal<number | null>(null);
 
   seguir(evento: Event): void {
     const v = (evento.target as HTMLSelectElement).value;
@@ -197,14 +137,6 @@ export class VistaCronograma {
       this.seleccionada.set(0);
       this.seguido.set(null);
     });
-  }
-
-  nombresCelda(celda: string): string {
-    return celda
-      .split('-')
-      .map((n) => this.nombres().get(Number(n)))
-      .filter((n) => !!n)
-      .join(', ');
   }
 
   imprimir(items: Item[]): void {
