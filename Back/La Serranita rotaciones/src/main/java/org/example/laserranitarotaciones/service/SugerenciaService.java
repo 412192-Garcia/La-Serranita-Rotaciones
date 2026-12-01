@@ -52,6 +52,7 @@ public class SugerenciaService {
     private final PuestoParqueService puestos;
     private final GeneradorService generador;
     private final RotacionService rotacion;
+    private final AjustesService ajustes;
 
     public List<SugerenciaDto> sugerir(PedidoSugerenciaDto pedido) {
         List<AsignadorService.Presente> presentes = presentes(pedido.presentes());
@@ -106,6 +107,7 @@ public class SugerenciaService {
                 p.hasta(), p.cada(), p.descansoDesde(), p.descansoHasta(), p.fijos(), p.rueda(), p.coberturas(), p.abrenTarde(),
                 p.almuerzo()));
         CronogramaDto c = borrador.cronograma();
+        List<PuestoDto> segunRegla = c.puestos();
         Map<String, Integer> pesos = puestos.pesos();
         // Los puestos con un horario sin almuerzo: su gente no se cambia de número (si no, el almuerzo se corre).
         Set<String> bloqueados = (p.almuerzo() == null ? List.<AlmuerzoDto.Bloqueo>of() : p.almuerzo().bloqueosOVacio()).stream()
@@ -157,6 +159,37 @@ public class SugerenciaService {
         Map<String, List<Integer>> esperados = cuantos(antesDeSaber, pesos, configs.keySet());
         List<PuestoDto> finales = cerrarVaciosBajos(MejoraReparto.siempreConQuienSabe(
                 antesDeSaber, porNumero, pesos, configs.keySet()), pesos);
+        // La regla manda: lo que esos pasos dejaron sin cubrir y alguien puede hacer, se cubre. La Tirolesa no se mueve.
+        List<List<String>> lugares = (p.rueda() == null ? List.<PedidoGeneradorDto.Lugar>of() : p.rueda()).stream()
+                .map(l -> l.puestos() == null ? List.<String>of() : l.puestos()).toList();
+        Map<String, List<Integer>> topes = topes(p, c.horarios());
+        // Con uno menos desde las 16 (Cajero), no falta nadie.
+        esperados.replaceAll((puesto, van) -> {
+            List<Integer> tope = topes.get(Nombres.clave(puesto));
+            return tope == null ? van : java.util.stream.IntStream.range(0, van.size()).mapToObj(k -> Math.min(van.get(k), tope.get(k))).toList();
+        });
+        Map<String, Integer> cuantosFijos = new HashMap<>();
+        for (PedidoGeneradorDto.Fijo f : p.fijos() == null ? List.<PedidoGeneradorDto.Fijo>of() : p.fijos()) {
+            cuantosFijos.merge(Nombres.clave(f.puesto()), Math.max(1, f.personas()), Integer::sum);
+        }
+        Map<Long, Set<String>> sabenRoles = configs.isEmpty() ? Map.of() : sabeRoles(pedido.presentes());
+        List<RespetoReglas.Equipo> equipos = new ArrayList<>();
+        Set<String> sinMover = new HashSet<>();
+        for (PedidoGeneradorDto.AbreTarde t : p.abrenTarde() == null ? List.<PedidoGeneradorDto.AbreTarde>of() : p.abrenTarde()) {
+            boolean abre = t.tipo() == null || t.tipo() == org.example.laserranitarotaciones.model.entity.TipoHorario.ABRE_TARDE;
+            if (!abre || t.hasta() != null || !configs.containsKey(Nombres.clave(t.puesto()))) continue;
+            String clave = Nombres.clave(t.puesto());
+            Set<Integer> conRol = new HashSet<>();
+            porNumero.forEach((n, q) -> {
+                if (sabenRoles.getOrDefault(q.id(), Set.of()).stream().anyMatch(x -> x.startsWith(clave))) conRol.add(n);
+            });
+            sinMover.add(clave);
+            equipos.add(new RespetoReglas.Equipo(clave, t.personas(), conRol));
+        }
+        for (RespetoReglas.Equipo e : equipos) finales = RespetoReglas.equipoFijo(finales, segunRegla, e, porNumero, pesos);
+        RespetoReglas.Regla regla = new RespetoReglas.Regla(segunRegla, lugares, cuantosFijos, topes, maximos(p, lugares, cuantosFijos),
+                generador.puestosJuntos(), sinMover);
+        finales = RespetoReglas.aplicar(finales, regla, porNumero, pesos);
         if (!finales.equals(c.puestos())) {
             PlanRotacion plan = PlanRotacion.de(c.horarios(), finales);
             c = new CronogramaDto(null, c.nombre(), c.afluencia(), c.horarios(), finales,
@@ -204,6 +237,16 @@ public class SugerenciaService {
         List<PuestoDto> conAyuda = MejoraReparto.sinRepetir(MejoraReparto.completarConBajos(
                 MejoraReparto.estrellaAntesQueBajo(armado, quienEs, pesos, intocables), quienEs, pesos, esperados, intocables),
                 quienEs, deLaRueda);
+        // Y al final otra vez, con los roles y Fotos ya puestos: nada de lo de arriba puede dejar sin cumplir la regla.
+        for (RespetoReglas.Equipo e : equipos) conAyuda = RespetoReglas.equipoFijo(conAyuda, segunRegla, e, quienEs, pesos);
+        conAyuda = RespetoReglas.conAlmuerzos(conAyuda, regla.conQuietos(intocables), quienEs, pesos, almuerzo(p, c.horarios(), quienEs, conAyuda, intocables));
+        // Fotos no se queda con la única cajera si el Cajero está sin nadie.
+        Set<String> quedanQuietos = new HashSet<>(intocables);
+        for (String x : hastaElCierre) if (RespetoReglas.faltaLoDeSiempre(conAyuda, regla, x, quienEs, pesos)) quedanQuietos.remove(x);
+        if (quedanQuietos.size() < intocables.size()) conAyuda = RespetoReglas.aplicar(conAyuda, regla.conQuietos(quedanQuietos), quienEs, pesos);
+        conAyuda = RespetoReglas.mitades(MejoraReparto.sinRepetir(conAyuda, quienEs, deLaRueda), regla, quienEs);
+        // Con la cobertura resuelta, se ordena quién hace cada lugar: al siguiente del recorrido y sin repetir.
+        conAyuda = OrdenRotacion.aplicar(conAyuda, lugares, quienEs, intocables);
         if (!conAyuda.equals(c.puestos())) {
             PlanRotacion plan = PlanRotacion.de(c.horarios(), conAyuda);
             c = new CronogramaDto(null, c.nombre(), c.afluencia(), c.horarios(), conAyuda, rotacion.cantidadEmpleados(plan),
@@ -215,7 +258,13 @@ public class SugerenciaService {
         faltantes.forEach(f -> avisos.add(RolesPuesto.aviso(f)));
         // Lo que quedó sin nadie (o con menos gente de la que va) después de probar todo: se pide un refuerzo.
         List<RefuerzoDto> refuerzos = refuerzos(c.puestos(), c.horarios(), esperados);
-        refuerzos.forEach(r -> avisos.add(aviso(r)));
+        if (ajustes.leer().permitirRefuerzos()) {
+            refuerzos.forEach(r -> avisos.add(aviso(r)));
+        } else {
+            refuerzos.forEach(r -> avisos.add(avisoSinRefuerzo(r)));
+            c = cerrarVacios(c, configs);
+            refuerzos = List.of();
+        }
         avisos.addAll(reparto.avisos());
         avisos.addAll(sinComida(c, reparto.asignacion(), presentes));
         return new BorradorDto(c, avisos, reparto.asignacion(), faltantes, refuerzos, borrador.avisos());
@@ -255,12 +304,14 @@ public class SugerenciaService {
         List<FaltanteRolDto> faltantes = RolesPuesto.faltantes(nuevos, configs, viejo.horarios());
         faltantes.forEach(f -> avisos.add(RolesPuesto.aviso(f)));
         List<RefuerzoDto> refuerzos = refuerzos(nuevos, viejo.horarios(), esperadosDe(viejos, viejo.puestos()));
-        refuerzos.forEach(r -> avisos.add(aviso(r)));
+        boolean permitir = ajustes.leer().permitirRefuerzos();
+        refuerzos.forEach(r -> avisos.add(permitir ? aviso(r) : avisoSinRefuerzo(r)));
         avisos.addAll(asignador.conAsignacion(plan, presentes, asignacion).avisos());
         CronogramaDto c = new CronogramaDto(viejo.id(), viejo.nombre(), viejo.afluencia(), viejo.horarios(), nuevos,
                 rotacion.cantidadEmpleados(plan), rotacion.fijos(plan),
                 RolesPuesto.conRoles(rotacion.armarTarjetas(plan), nuevos, viejo.horarios(), configs));
-        return new BorradorDto(c, avisos, asignacion, faltantes, refuerzos);
+        return permitir ? new BorradorDto(c, avisos, asignacion, faltantes, refuerzos)
+                : new BorradorDto(cerrarVacios(c, configs), avisos, asignacion, faltantes, List.of());
     }
 
     private static Map<Integer, AsignadorService.Presente> porNumero(List<AsignacionDto> asignacion,
@@ -318,6 +369,59 @@ public class SugerenciaService {
         return refuerzos;
     }
 
+    /**
+     * Los turnos del almuerzo y quién puede en cuál: no el que hace (o tiene de estrella) un puesto con ese horario
+     * sin almuerzo, ni el que no trajo comida con la cantina cerrada (come al final).
+     */
+    private static RespetoReglas.Almuerzo almuerzo(PedidoGeneradorDto p, List<String> horarios,
+                                                   Map<Integer, AsignadorService.Presente> gente, List<PuestoDto> puestos,
+                                                   Set<String> quietos) {
+        java.time.LocalTime desde = hora(p.descansoDesde()), hasta = hora(p.descansoHasta());
+        List<Integer> ks = new ArrayList<>();
+        for (int k = 0; k < horarios.size(); k++) {
+            java.time.LocalTime h = java.time.LocalTime.parse(horarios.get(k));
+            if (desde != null && hasta != null && !h.isBefore(desde) && !h.isAfter(hasta)) ks.add(k);
+        }
+        List<AlmuerzoDto.Bloqueo> bloqueos = AlmuerzoService.validar(p.almuerzo() == null ? null : p.almuerzo().bloqueos());
+        return new RespetoReglas.Almuerzo(ks, (n, k) -> {
+            if (gente.get(n) == null || gente.get(n).comeAlFinal()) return false;
+            // El de la Tirolesa no come con la Tirolesa abierta.
+            if (puestos.stream().anyMatch(x -> quietos.contains(Nombres.clave(x.nombre()))
+                    && !PlanRotacion.esCerrado(x.celdas().get(k)) && PlanRotacion.empleados(x.celdas().get(k)).contains(n))) return false;
+            java.time.LocalTime h = java.time.LocalTime.parse(horarios.get(k));
+            Set<String> bloqueados = bloqueos.stream()
+                    .filter(b -> !h.isBefore(java.time.LocalTime.parse(b.desde())) && h.isBefore(java.time.LocalTime.parse(b.hasta())))
+                    .flatMap(b -> b.puestos().stream()).map(Nombres::clave).collect(Collectors.toSet());
+            return gente.get(n).principales().stream().noneMatch(bloqueados::contains) && puestos.stream().noneMatch(x ->
+                    bloqueados.contains(Nombres.clave(x.nombre())) && PlanRotacion.empleados(x.celdas().get(k)).contains(n));
+        });
+    }
+
+    /** Cuántos van como mucho en cada puesto de la regla (los que además tienen un refuerzo, sin tope). */
+    private static Map<String, Integer> maximos(PedidoGeneradorDto p, List<List<String>> lugares, Map<String, Integer> fijos) {
+        Map<String, Integer> maximos = new HashMap<>(fijos);
+        lugares.forEach(l -> l.forEach(x -> maximos.merge(Nombres.clave(x), 1, Integer::sum)));
+        for (PedidoGeneradorDto.AbreTarde t : p.abrenTarde() == null ? List.<PedidoGeneradorDto.AbreTarde>of() : p.abrenTarde()) {
+            if (t.refuerzo()) maximos.remove(Nombres.clave(t.puesto()));
+        }
+        return maximos;
+    }
+
+    /** Los fijos que en algún horario tienen menos gente (Cajero con uno menos desde las 16): cuántos como mucho. */
+    private static Map<String, List<Integer>> topes(PedidoGeneradorDto p, List<String> horarios) {
+        Map<String, List<Integer>> topes = new HashMap<>();
+        for (PedidoGeneradorDto.AbreTarde t : p.abrenTarde() == null ? List.<PedidoGeneradorDto.AbreTarde>of() : p.abrenTarde()) {
+            if (!t.menos() || p.fijos() == null) continue;
+            String clave = Nombres.clave(t.puesto());
+            int fijos = p.fijos().stream().filter(f -> Nombres.clave(f.puesto()).equals(clave)).mapToInt(PedidoGeneradorDto.Fijo::personas).sum();
+            if (fijos <= t.personas()) continue;
+            java.time.LocalTime abre = hora(t.abre()), hasta = hora(t.hasta());
+            topes.put(clave, horarios.stream().map(java.time.LocalTime::parse)
+                    .map(h -> abre != null && !h.isBefore(abre) && (hasta == null || h.isBefore(hasta)) ? fijos - t.personas() : fijos).toList());
+        }
+        return topes;
+    }
+
     /** Por cada puesto que tiene que estar siempre o tiene roles: cuántos hay en cada horario. */
     private static Map<String, List<Integer>> cuantos(List<PuestoDto> puestos, Map<String, Integer> pesos, Set<String> conRoles) {
         Map<String, List<Integer>> m = new HashMap<>();
@@ -343,6 +447,20 @@ public class SugerenciaService {
             });
         }
         return m;
+    }
+
+    /** Sin refuerzos: lo que nadie puede cubrir queda cerrado ese rato. */
+    private CronogramaDto cerrarVacios(CronogramaDto c, Map<String, RolesPuesto.Config> configs) {
+        List<PuestoDto> puestos = c.puestos().stream().map(x -> Nombres.noEsPuesto(x.nombre()) ? x
+                : new PuestoDto(x.nombre(), x.nota(), x.iniciaRotacion(), x.celdas().stream()
+                        .map(z -> !PlanRotacion.esCerrado(z) && PlanRotacion.empleados(z).isEmpty() ? PlanRotacion.CERRADO : z).toList(), x.roles())).toList();
+        PlanRotacion plan = PlanRotacion.de(c.horarios(), puestos);
+        return new CronogramaDto(c.id(), c.nombre(), c.afluencia(), c.horarios(), puestos, rotacion.cantidadEmpleados(plan),
+                rotacion.fijos(plan), RolesPuesto.conRoles(rotacion.armarTarjetas(plan), puestos, c.horarios(), configs));
+    }
+
+    private static String avisoSinRefuerzo(RefuerzoDto r) {
+        return "Falta gente en " + r.puesto() + " a las " + RotacionService.enumerar(r.horas()) + ".";
     }
 
     static String aviso(RefuerzoDto r) {

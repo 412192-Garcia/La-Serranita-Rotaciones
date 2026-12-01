@@ -23,7 +23,7 @@ import { PuestoParque, TIPOS_HORARIO, personasSegun, tipoHorario } from '../../m
 import { PuestoService } from '../../services/puesto.service';
 import { DiaParaGenerar, DiaService } from '../../services/dia.service';
 import { TareaService } from '../../services/tarea.service';
-import { ReglaApertura, puestosDeReglasConHora, reglaPara } from '../../models/regla';
+import { ReglaApertura, puestosDeReglasConHora, reglaPara, ruedaDe } from '../../models/regla';
 import { Almuerzo, textoBloqueo } from '../../models/almuerzo';
 import { LineaTarea, comodinesAlAbrir, lineasDeTareas } from '../../models/tarea';
 import { AlmuerzoService } from '../../services/almuerzo.service';
@@ -147,6 +147,8 @@ export class Generador implements OnInit {
   sinComida = computed(() => (this.dia()?.presentes ?? []).filter((p) => p.trajoComida === false).length);
   /** Cuántos "fantasmas" sumó cerrar esos puestos: la gente que la regla les daba. */
   fantasmas = signal(0);
+  /** El recorrido de la rueda (Configuración → Reglas): ahí se ubica el lugar donde arranca la regla. */
+  private ordenRotacion = signal<string[]>([]);
   /** Se tocaron a mano los fijos o la rueda después de aplicar la regla. */
   aMano = signal(false);
   readonly textoAfluencia = textoAfluencia;
@@ -289,8 +291,10 @@ export class Generador implements OnInit {
       catalogo: this.puestosApi.listar(),
       reglas: this.reglasApi.listar(),
       almuerzo: this.almuerzoApi.leer(),
+      orden: this.reglasApi.ordenRotacion(),
     }).subscribe({
-      next: ({ grupos, catalogo, reglas, almuerzo }) => {
+      next: ({ grupos, catalogo, reglas, almuerzo, orden }) => {
+        this.ordenRotacion.set(orden);
         this.almuerzo.set(almuerzo);
         this.grupos.set(grupos);
         this.catalogo.set(catalogo);
@@ -364,10 +368,10 @@ export class Generador implements OnInit {
       fijos: regla.fijos
         .filter((f) => !f.abre && !esTirolesa(f.puesto) && !cerrados.has(clavePuesto(f.puesto)))
         .map((f) => ({ puesto: f.puesto, personas: f.personas })),
-      rueda: regla.lugares
-        .map((l) => l.filter((x) => !cerrados.has(clavePuesto(x))))
-        .filter((l) => l.length)
-        .map((l, i) => ({ puestos: [...l], inicia: i === 0 })),
+      rueda: ruedaDe(
+        regla.lugares.map((l) => l.filter((x) => !cerrados.has(clavePuesto(x)))).filter((l) => l.length),
+        this.ordenRotacion(),
+      ),
       abrenTarde,
     });
   }
@@ -446,7 +450,8 @@ export class Generador implements OnInit {
           ...p.fijos.filter((f) => f.puesto.trim()).map((f) => ({ puesto: f.puesto.trim(), personas: f.personas })),
           ...tardeEnRegla.map((a) => ({ puesto: a.puesto.trim(), personas: a.personas, abre: a.abre })),
         ],
-        lugares: p.rueda.map((l) => l.puestos).filter((l) => l.length),
+        // En la regla, el primero es donde arranca.
+        lugares: [...p.rueda.filter((l) => l.inicia), ...p.rueda.filter((l) => !l.inicia)].map((l) => l.puestos).filter((l) => l.length),
         horarios: horarios.map((a) => ({ puesto: a.puesto.trim(), tipo: a.tipo, personas: a.personas, desde: a.abre, hasta: a.hasta })),
       }),
     ];

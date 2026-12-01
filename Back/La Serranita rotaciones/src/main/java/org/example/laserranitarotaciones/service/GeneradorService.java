@@ -859,6 +859,18 @@ private static ReglaAperturaDto reglaPara(List<ReglaAperturaDto> reglasDelDia, i
                 .map(Map.Entry::getValue).findFirst().orElse(null);
     }
 
+    /** Los puestos que en alguna regla hace una misma persona (Travesía, Búsqueda y Laberinto), en claves. */
+    List<Set<String>> puestosJuntos() {
+        Set<Set<String>> juntos = new LinkedHashSet<>();
+        for (var r : reglas.findAll()) {
+            for (List<String> l : ReglaAperturaService.aDto(r).lugares()) {
+                if (l.size() > 1) juntos.add(l.stream().map(Nombres::clave).collect(Collectors.toSet()));
+            }
+        }
+        // Primero los más chicos: antes Travesía y Búsqueda que las tres.
+        return juntos.stream().sorted(java.util.Comparator.comparingInt(Set::size)).toList();
+    }
+
     /**
      * Un puesto que abre tarde: su gente (números), el horario en que abre y en el que ya cerró (exclusivo).
      * refuerzo: su gente se suma a la del puesto en ese horario.

@@ -31,6 +31,7 @@ export const routes: Routes = [
           { path: 'puestos', loadComponent: () => import('./puestos/puestos').then((m) => m.Puestos) },
           { path: 'tareas', loadComponent: () => import('./empleados/tareas/tareas').then((m) => m.Tareas) },
           { path: 'reglas', loadComponent: () => import('./configuracion/reglas/reglas').then((m) => m.Reglas) },
+          { path: 'general', loadComponent: () => import('./configuracion/general/general').then((m) => m.GeneralConfig) },
           { path: 'almuerzo', loadComponent: () => import('./configuracion/almuerzo/almuerzo').then((m) => m.AlmuerzoConfig) },
           { path: 'puestos-abiertos', redirectTo: 'reglas' },
         ],

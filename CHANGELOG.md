@@ -5,6 +5,20 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Rotaciones en orden**: con los puestos ya cubiertos, se acomoda quién hace cada uno para que cada persona pase al
+  siguiente del recorrido, sin repetir ni ir y volver, siempre que se pueda.
+- Con dos personas para Travesía, Búsqueda y Laberinto, Búsqueda va mitad y mitad (antes la hacía una sola).
+- **Almuerzos**: si en un turno falta gente y en otro sobra, alguien come en el otro (antes faltaba Canilla a las 12 con
+  dos libres a las 13). Si igual no alcanza, quien está en Travesía y Búsqueda suma Laberinto, como en las reglas.
+- Arreglado el orden de la rueda: el puesto donde arranca la rotación salía de su lugar y pasaba al principio (Búsqueda
+  quedaba lejos de Travesía y Laberinto). Ahora va donde le toca en el orden de rotación y sólo se marca con *.
+- **La regla manda**: al final del reparto se controla cada media hora contra la regla. Si algo que la regla abre quedó
+  sin cubrir y hay cómo, se cubre (primero lo más importante, moviendo lo menos posible). Nadie va a un puesto que no
+  sabe o que hoy no puede, ni se pone más gente de la que dice la regla: los de más quedan en Comodín.
+- **Tirolesa**: el equipo es siempre el mismo desde que abre, con la cantidad justa que se pidió.
+- **Fotos** no se queda con la única cajera si el Cajero está sin nadie.
+- **Refuerzos**: en Configuración → General se elige si se piden. Apagado (como viene): lo que nadie puede cubrir queda
+  cerrado y se avisa.
 - **Tirolesa por día**: en Armar el día se dice cuántos van a la Tirolesa y desde qué hora abre (si no, al terminar
   el almuerzo). Las reglas ya no la cuentan: eligen con la gente del parque (las que había se ajustaron solas: la de
   19 con 3 en la Tirolesa pasó a ser la de 16). Hasta que abre, los tiroleses están en el parque o en Comodín; después

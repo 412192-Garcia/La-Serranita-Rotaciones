@@ -1,0 +1,22 @@
+<div class="barra">
+  <h2>General</h2>
+</div>
+
+@if (cargando()) {
+  <section class="panel centrado"><svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg></section>
+} @else if (refuerzos() !== null) {
+  <section class="panel bloque">
+    <h3><svg lucideUserPlus [strokeWidth]="2.25"></svg> Pedir refuerzos</h3>
+    <div class="opciones">
+      <button type="button" class="chip" [class.activa]="refuerzos()" [attr.aria-pressed]="refuerzos()" [disabled]="guardando()" (click)="cambiar(true)">Sí</button>
+      <button type="button" class="chip" [class.activa]="!refuerzos()" [attr.aria-pressed]="!refuerzos()" [disabled]="guardando()" (click)="cambiar(false)">No</button>
+    </div>
+    <p class="ayuda">
+      @if (refuerzos()) {
+        Lo que nadie puede cubrir se marca como "Refuerzo" en la planilla.
+      } @else {
+        Lo que nadie puede cubrir queda cerrado y se avisa.
+      }
+    </p>
+  </section>
+}

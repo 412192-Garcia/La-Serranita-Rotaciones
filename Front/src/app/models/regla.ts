@@ -63,3 +63,24 @@ export function reglaPara(reglas: ReglaApertura[], empleados: number, afluencia:
   const mayores = mismas.filter((r) => r.empleados > empleados).sort((a, b) => a.empleados - b.empleados);
   return mayores[0] ?? null;
 }
+
+/**
+ * La rueda de la regla. El primer lugar es donde arranca la rotación, pero no va primero en el recorrido: se lo pone
+ * donde le toca según el orden de rotación (Travesía, Búsqueda, Laberinto), y queda marcado como inicio. Los demás
+ * siguen como están en la regla. Si el inicio no está en el orden (Fotos), va al principio.
+ */
+export function ruedaDe(lugares: string[][], orden: string[]): { puestos: string[]; inicia: boolean }[] {
+  if (!lugares.length) return [];
+  const claves = orden.map(clavePuesto);
+  const posicion = (l: string[]) => {
+    const i = l.map((x) => claves.indexOf(clavePuesto(x))).filter((x) => x >= 0);
+    return i.length ? Math.min(...i) : claves.length;
+  };
+  const [inicio, ...resto] = lugares;
+  const suya = posicion(inicio);
+  let donde = resto.findIndex((l) => posicion(l) > suya);
+  if (donde < 0) donde = suya === claves.length ? 0 : resto.length;
+  const rueda = resto.map((l) => ({ puestos: [...l], inicia: false }));
+  rueda.splice(donde, 0, { puestos: [...inicio], inicia: true });
+  return rueda;
+}
