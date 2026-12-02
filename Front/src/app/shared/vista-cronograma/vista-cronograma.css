@@ -337,3 +337,208 @@
     padding: 9px 10px;
   }
 }
+
+.solo-celular {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .oculta-celular {
+    display: none;
+  }
+
+  .pestanas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .pestanas button {
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+
+  .seguir select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .modo-planilla {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .por-hora {
+    display: block;
+    padding: 0 0 8px;
+  }
+
+  /* El horario queda a la vista al bajar. */
+  .elegir-hora {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: 56px 1fr 56px;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--color-card-bg);
+  }
+
+  .elegir-hora button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    border: none;
+    background: none;
+    color: var(--color-primary-dark);
+  }
+
+  .elegir-hora button:disabled {
+    color: var(--color-border);
+  }
+
+  .elegir-hora select {
+    border: none;
+    background: none;
+    font-size: 20px !important;
+    font-weight: 800;
+    text-align: center;
+    text-align-last: center;
+  }
+
+  .por-hora h4 {
+    margin: 0;
+    padding: 8px 14px 6px;
+    background: color-mix(in srgb, var(--color-primary) 6%, white);
+    color: var(--color-primary-dark);
+    font-size: 0.8rem;
+  }
+
+  .en-hora {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 4px 14px;
+    border-top: 1px solid #f0f2f4;
+  }
+
+  .cual {
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .quienes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .persona-hora {
+    padding: 6px 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .persona-hora.atenuado {
+    opacity: 0.25;
+  }
+
+  .nadie {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  .vacio-hora .cual {
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  .recorrido {
+    border-top: 1px solid #f0f2f4;
+  }
+
+  .recorrido summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 48px;
+    padding: 4px 14px;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .recorrido summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ahora {
+    text-align: right;
+    font-size: 0.88rem;
+    color: var(--color-text-secondary);
+  }
+
+  .recorrido ol {
+    margin: 0;
+    padding: 0 14px 10px 32px;
+    list-style: none;
+  }
+
+  .recorrido li {
+    padding: 5px 8px;
+    border-left: 2px solid var(--color-border);
+    font-size: 0.92rem;
+  }
+
+  .recorrido li b {
+    display: inline-block;
+    min-width: 48px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .recorrido li.actual {
+    border-left-color: var(--color-primary);
+    background: var(--color-primary-light);
+    font-weight: 700;
+  }
+
+  .recorrido li.gris {
+    color: var(--color-text-muted);
+  }
+}
+
+@media (max-width: 600px) {
+  .tarjetas .empleados {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    gap: 6px;
+  }
+
+  .tarjetas .chip {
+    min-width: 0;
+    padding: 4px;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .tarjetas .chip-nombre {
+    margin-left: 3px;
+  }
+
+  .acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .acciones button {
+    padding: 8px 4px;
+  }
+}

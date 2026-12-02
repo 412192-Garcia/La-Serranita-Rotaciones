@@ -107,7 +107,7 @@
   .contenedor-toasts {
     right: 16px;
     left: 16px;
-    bottom: 16px;
+    bottom: calc(var(--barra-inferior) + 12px);
     max-width: none;
     align-items: stretch;
   }

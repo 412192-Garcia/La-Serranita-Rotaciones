@@ -95,3 +95,25 @@
   width: 16px;
   height: 16px;
 }
+
+@media (pointer: coarse) {
+  .quitar-puesto,
+  .btn-quitar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .puesto {
+    padding: 0 0 0 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .horas {
+    width: 100%;
+  }
+
+  .btn-quitar {
+    margin-left: auto;
+  }
+}

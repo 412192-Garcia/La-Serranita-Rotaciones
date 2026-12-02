@@ -1,3 +1,19 @@
+<ng-template #elegirHora>
+  <div class="elegir-hora">
+    <button type="button" aria-label="Horario anterior" [disabled]="hora() === 0" (click)="mirarHora(hora() - 1)">
+      <svg lucideChevronLeft [strokeWidth]="2.5"></svg>
+    </button>
+    <select aria-label="Horario" (change)="mirarHora(+$any($event.target).value)">
+      @for (h of cronograma().horarios; track $index; let i = $index) {
+        <option [value]="i" [selected]="hora() === i">{{ h }}</option>
+      }
+    </select>
+    <button type="button" aria-label="Horario siguiente" [disabled]="hora() === cronograma().horarios.length - 1" (click)="mirarHora(hora() + 1)">
+      <svg lucideChevronRight [strokeWidth]="2.5"></svg>
+    </button>
+  </div>
+</ng-template>
+
 <div class="pantalla">
   <nav class="pestanas">
     <button type="button" [class.activa]="vista() === 'tarjetas'" (click)="vista.set('tarjetas')">
@@ -63,7 +79,47 @@
         </select>
       </div>
     }
-    <section class="panel matriz">
+    <div class="solo-celular modo-planilla" role="group" aria-label="Cómo verla">
+      <button type="button" class="chip" [class.activa]="!entera()" [attr.aria-pressed]="!entera()" (click)="entera.set(false)">Por hora</button>
+      <button type="button" class="chip" [class.activa]="entera()" [attr.aria-pressed]="entera()" (click)="entera.set(true)">Entera</button>
+    </div>
+    @if (!entera()) {
+      <section class="panel solo-celular por-hora">
+        <ng-container [ngTemplateOutlet]="elegirHora" />
+        @for (z of pl.zonas; track z.zona) {
+          <h4>{{ z.nombre }}</h4>
+          @for (f of z.filas; track f.linea) {
+            @let gente = enHora(f);
+            <div class="en-hora" [class.vacio-hora]="!gente.length && !faltaEnHora(f.puesto.nombre)">
+              <span class="cual">
+                @if (f.puesto.iniciaRotacion) {
+                  <b class="inicio">*</b>
+                }{{ f.puesto.nombre }}@if (f.partes > 1) { {{ f.parte }}}
+              </span>
+              <span class="quienes">
+                @for (g of gente; track g.numero) {
+                  @let e = estiloSuave(g.numero);
+                  <span
+                    class="persona-hora"
+                    [class.atenuado]="seguido() != null && seguido() !== g.numero"
+                    [style.background-color]="e.fondo"
+                    [style.color]="e.texto"
+                  >{{ g.texto }}</span>
+                } @empty {
+                  @if (!faltaEnHora(f.puesto.nombre)) {
+                    <span class="nadie">{{ z.zona === 'aparte' ? 'Nadie' : 'Cerrado' }}</span>
+                  }
+                }
+                @if (f.parte === 1 && faltaEnHora(f.puesto.nombre)) {
+                  <span class="persona-hora refuerzo">Refuerzo</span>
+                }
+              </span>
+            </div>
+          }
+        }
+      </section>
+    }
+    <section class="panel matriz" [class.oculta-celular]="!entera()">
       <div class="grilla" [style.--horas]="cronograma().horarios.length" [style.grid-template-columns]="columnas()" (mouseleave)="sobre.set(null)">
         <div class="esquina"></div>
         @for (h of cronograma().horarios; track $index; let i = $index) {
@@ -131,7 +187,26 @@
       </section>
     }
   } @else {
-    <section class="panel matriz">
+    <section class="panel solo-celular por-hora">
+      <ng-container [ngTemplateOutlet]="elegirHora" />
+      @for (r of recorridos(); track r.numero) {
+        @let e = estiloSuave(r.numero);
+        <details class="recorrido">
+          <summary>
+            <span class="cual"><i class="punto" [style.background-color]="e.fondo"></i>{{ r.nombre }}</span>
+            <span class="ahora">{{ tramoEnHora(r) }}</span>
+          </summary>
+          <ol>
+            @for (t of r.tramos; track t.col) {
+              <li [class.actual]="hora() >= t.col && hora() < t.col + t.ancho" [class.gris]="t.aparte">
+                <b>{{ cronograma().horarios[t.col] }}</b> {{ t.texto }}
+              </li>
+            }
+          </ol>
+        </details>
+      }
+    </section>
+    <section class="panel matriz oculta-celular">
       <div class="grilla recorridos" [style.--horas]="cronograma().horarios.length" [style.grid-template-columns]="columnas()">
         <div class="esquina"></div>
         @for (h of cronograma().horarios; track $index; let i = $index) {

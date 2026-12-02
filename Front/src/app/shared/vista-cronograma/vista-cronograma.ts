@@ -1,12 +1,13 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { clavePuesto } from '../../models/empleado';
 import { PuestoService } from '../../services/puesto.service';
-import { LucideIdCard, LucidePrinter, LucideRoute, LucideTable } from '@lucide/angular';
+import { LucideChevronLeft, LucideChevronRight, LucideIdCard, LucidePrinter, LucideRoute, LucideTable } from '@lucide/angular';
 import { Cronograma, rolesDeCelda, Tarjeta } from '../../models/cronograma';
 import { TarjetaEmpleado } from '../tarjeta/tarjeta';
 import { LineaTarea } from '../../models/tarea';
 import { estiloSuave } from '../colores';
-import { armarPlanilla, armarRecorridos } from './planilla';
+import { armarPlanilla, armarRecorridos, numerosDe, Recorrido } from './planilla';
 
 type Vista = 'tarjetas' | 'planilla' | 'recorridos';
 
@@ -32,7 +33,7 @@ interface Item {
 /** Tarjetas de los empleados y planilla de un cronograma, con impresión. */
 @Component({
   selector: 'app-vista-cronograma',
-  imports: [TarjetaEmpleado, LucideIdCard, LucidePrinter, LucideRoute, LucideTable],
+  imports: [NgTemplateOutlet, TarjetaEmpleado, LucideChevronLeft, LucideChevronRight, LucideIdCard, LucidePrinter, LucideRoute, LucideTable],
   templateUrl: './vista-cronograma.html',
   styleUrl: './vista-cronograma.css',
 })
@@ -93,6 +94,42 @@ export class VistaCronograma {
     this.seguido.set(v ? Number(v) : null);
   }
 
+  /** En el celular se ve un horario por vez; entera, con scroll al costado, si se pide. */
+  entera = signal(false);
+  private horaElegida = signal<number | null>(null);
+  /** El horario que se mira: el elegido o, si no, el de ahora (el primero fuera del día). */
+  hora = computed(() => {
+    const total = this.cronograma().horarios.length;
+    const elegida = this.horaElegida();
+    if (elegida != null) return Math.min(elegida, total - 1);
+    const d = new Date();
+    const ahora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const k = this.cronograma().horarios.filter((h) => h <= ahora).length - 1;
+    return k >= 0 && k < total - 1 ? k : 0;
+  });
+
+  mirarHora(k: number): void {
+    this.horaElegida.set(Math.max(0, Math.min(this.cronograma().horarios.length - 1, k)));
+  }
+
+  /** Quiénes están en esa fila en el horario que se mira, con su rol si tienen. */
+  enHora(f: { puesto: Cronograma['puestos'][number]; partes: number; celdas: string[] }): { numero: number; texto: string }[] {
+    const k = this.hora();
+    const roles = f.partes === 1 ? this.rolesDeCelda(f.puesto, k) : [];
+    if (roles.length) return roles.map((x) => ({ numero: x.numero, texto: `${this.quien(x.numero)} ${x.rol}`.trim() }));
+    return numerosDe(f.celdas[k] ?? '').map((numero) => ({ numero, texto: this.quien(numero) }));
+  }
+
+  faltaEnHora(puesto: string): boolean {
+    return !!this.refuerzos().get(puesto)?.has(this.hora());
+  }
+
+  /** Qué hace esa persona en el horario que se mira. */
+  tramoEnHora(t: Recorrido): string {
+    const k = this.hora();
+    return t.tramos.find((x) => k >= x.col && k < x.col + x.ancho)?.texto ?? '';
+  }
+
   vista = signal<Vista>('tarjetas');
   seleccionada = signal(0);
   aImprimir = signal<Item[]>([]);
@@ -136,6 +173,7 @@ export class VistaCronograma {
       this.cronograma();
       this.seleccionada.set(0);
       this.seguido.set(null);
+      this.horaElegida.set(null);
     });
   }
 

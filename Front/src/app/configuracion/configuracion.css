@@ -51,26 +51,27 @@
 
 @media (max-width: 600px) {
   .pestanias {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    border-bottom: none;
   }
 
   .pestanias a {
-    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    margin: 0;
+    padding: 6px 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-card-bg);
+    font-size: 0.78rem;
   }
 
-  .pestanias a {
-    padding: 9px 8px;
-    font-size: 0.85rem;
-  }
-
-  /* "Tareas de apertura" no entra en una línea con las otras dos. */
-  .largo {
-    display: none;
-  }
-
-  .corto {
-    display: inline;
+  .pestanias a.activa {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
   }
 }

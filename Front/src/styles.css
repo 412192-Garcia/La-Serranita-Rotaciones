@@ -7,6 +7,8 @@ body {
 
 /* Misma paleta que La Serranita Entradas. */
 :root {
+  /* Alto de la barra de abajo en el celular (en la compu no hay). */
+  --barra-inferior: 0px;
   --color-primary: #39a935;
   --color-primary-dark: color-mix(in srgb, var(--color-primary) 82%, black);
   --color-primary-light: color-mix(in srgb, var(--color-primary) 12%, white);
@@ -193,15 +195,23 @@ a.btn-secundario {
 @media (pointer: coarse) {
   .btn-primario,
   .btn-secundario,
-  .chip {
+  .chip,
+  .panel input:not([type='checkbox'], [type='radio'], [type='color']),
+  .panel select {
     min-height: 44px;
   }
 }
 
 @media (max-width: 600px) {
   /* Con menos de 16px el iPhone hace zoom al tocar el campo. */
-  select {
+  input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']),
+  select,
+  textarea {
     font-size: 16px !important;
+  }
+
+  .panel {
+    padding: 14px;
   }
 }
 
@@ -217,5 +227,11 @@ a.btn-secundario {
 
   app-toast-host {
     display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --barra-inferior: calc(60px + env(safe-area-inset-bottom, 0px));
   }
 }

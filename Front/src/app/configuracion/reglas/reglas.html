@@ -46,6 +46,48 @@
       </div>
     </div>
     @if (filas().length) {
+      <div class="fichas">
+        @for (f of filas(); track f.regla.id) {
+          <details class="ficha">
+            <summary>
+              <strong class="ficha-cuantos">{{ f.regla.empleados }}</strong>
+              <span class="ficha-resumen">{{ resumenRegla(f.regla) }}</span>
+              @if (f.mal) {
+                <svg lucideTriangleExclamationPoint class="mal-icono" [strokeWidth]="2.5" [attr.aria-label]="'Ocupa ' + personasDe(f.regla) + ' personas'"></svg>
+              }
+            </summary>
+            <div class="ficha-cuerpo">
+              @if (f.mal) {
+                <span class="mal">Ocupa {{ personasDe(f.regla) }} personas, no {{ f.regla.empleados }}.</span>
+              }
+              <span class="ficha-titulo">Fijos</span>
+              <div class="ficha-puestos">
+                @for (x of f.regla.fijos; track $index) {
+                  <span class="muestra celda-fijo">{{ x.puesto }}@if (x.personas > 1) { ×{{ x.personas }}}@if (x.abre) { · {{ x.abre }}}</span>
+                }
+              </div>
+              <span class="ficha-titulo">Rotan</span>
+              <div class="ficha-puestos">
+                @for (l of f.regla.lugares; track $index; let i = $index) {
+                  <span class="muestra celda-rota">{{ i === 0 ? '* ' : '' }}{{ l.join(' + ') }}</span>
+                }
+              </div>
+              @if (f.horarios.length) {
+                <span class="ficha-titulo">En el día</span>
+                <div class="ficha-puestos">
+                  @for (h of f.horarios; track $index) {
+                    <span [class]="'horario-dia tipo-' + h.tipo"><b>{{ h.hora }}</b> {{ h.texto }}</span>
+                  }
+                </div>
+              }
+              <div class="ficha-acciones">
+                <button type="button" class="btn-secundario" (click)="empezar(f.regla.empleados, vista())"><svg lucidePencil [strokeWidth]="2.25"></svg> Editar</button>
+                <button type="button" class="btn-secundario" (click)="borrar(f.regla)"><svg lucideTrash [strokeWidth]="2.25"></svg> Borrar</button>
+              </div>
+            </div>
+          </details>
+        }
+      </div>
       <div class="tabla-scroll">
         <table class="reglas">
           <thead>
@@ -129,10 +171,10 @@
       </div>
       <div class="leyenda">
         <span><span class="muestra celda-fijo">Fijo</span> la misma persona todo el día</span>
-        <span><span class="muestra celda-tarde">×3 · 13:00</span> Tirolesa: cuántos y desde qué hora</span>
+        <span class="sin-celular"><span class="muestra celda-tarde">×3 · 13:00</span> Tirolesa: cuántos y desde qué hora</span>
         <span><span class="muestra celda-rota">Rota</span> entra en la rueda</span>
-        <span><span class="muestra celda-junto">Rota</span> ancho: varios puestos de una misma persona</span>
-        <span><span class="muestra celda-cerrado">—</span> cerrado</span>
+        <span class="sin-celular"><span class="muestra celda-junto">Rota</span> ancho: varios puestos de una misma persona</span>
+        <span class="sin-celular"><span class="muestra celda-cerrado">—</span> cerrado</span>
         <span><b>*</b> ahí arranca la rueda</span>
         <span><span class="horario-dia tipo-abre_tarde muestra-dia"><b>16:00</b> Show · 3</span> lo que cambia en el día</span>
       </div>

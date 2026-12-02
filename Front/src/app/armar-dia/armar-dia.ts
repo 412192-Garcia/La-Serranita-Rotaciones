@@ -469,6 +469,14 @@ export class ArmarDia implements OnInit {
     });
   }
 
+  /** En el celular, de quién se ven los puestos (en la compu se ven siempre). */
+  verPuestos = signal<number | null>(null);
+
+  /** Cuántos de los puestos que sabe no hace hoy. */
+  menosHoy(e: Empleado): number {
+    return (this.noHoy()[e.id!] ?? []).length;
+  }
+
   puedeHoy(e: Empleado, puesto: string): boolean {
     return !(this.noHoy()[e.id!] ?? []).includes(clavePuesto(puesto));
   }

@@ -467,3 +467,10 @@ h3 {
   width: 15px;
   height: 15px;
 }
+
+@media (pointer: coarse) {
+  .btn-cont {
+    width: 44px;
+    height: 44px;
+  }
+}

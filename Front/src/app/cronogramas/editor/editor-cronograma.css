@@ -390,16 +390,57 @@ tfoot .col-puesto {
 
 @media (max-width: 600px) {
   .barra {
-    margin: 0 -16px;
-    padding: 8px 16px;
+    margin: 0 -12px;
+    padding: 8px 12px;
+  }
+
+  .btn-icono-texto {
+    padding: 8px;
+    font-size: 0;
+    gap: 0;
   }
 
   .paleta {
-    position: static;
+    top: 110px;
+    padding: 8px 12px;
+  }
+
+  .paleta .herramientas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .paleta .herramienta {
+    flex: none;
+  }
+
+  .paleta .ayuda {
+    display: none;
   }
 
   .col-puesto {
-    min-width: 150px;
+    min-width: 128px;
+    max-width: 128px;
+    padding-left: 4px;
+  }
+
+  /* Subir, bajar y quitar, al tocar el nombre. */
+  .celda-puesto {
+    flex-wrap: wrap;
+  }
+
+  .acciones-puesto {
+    display: none;
+  }
+
+  tr:focus-within .acciones-puesto {
+    display: flex;
+    width: 100%;
+  }
+
+  .panel .nombre-y-nota input.nombre-puesto {
+    padding: 3px 2px;
+    font-size: 15px !important;
   }
 }
 
@@ -415,6 +456,7 @@ tfoot .col-puesto {
   .celda {
     min-width: 52px;
     height: 44px;
+    touch-action: pan-x pan-y;
   }
 
   /* Sin hover en táctil: las acciones del puesto siempre visibles. */
@@ -424,7 +466,7 @@ tfoot .col-puesto {
 
   .btn-mini,
   .btn-inicio {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 44px;
   }
 }

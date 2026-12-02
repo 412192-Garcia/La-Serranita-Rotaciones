@@ -213,3 +213,43 @@ select.prioridad.p3 {
 .grupo-titulo {
   padding: 10px 16px 0;
 }
+
+@media (max-width: 600px) {
+  .nueva {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .nueva .nombre,
+  .nueva .btn-primario,
+  .nueva .error-campo {
+    grid-column: 1 / -1;
+  }
+
+  .nueva .campo-grupo,
+  .nueva .campo-grupo input,
+  .nueva .campo-grupo select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .datos-fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
+    padding-left: 0;
+  }
+
+  .datos-fila select,
+  .datos-fila .grupo {
+    width: 100% !important;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .datos-fila select[aria-label='Cuándo'] {
+    grid-column: 1 / -1;
+  }
+}

@@ -22,7 +22,7 @@
       </div>
       <div class="empleados">
         @for (e of regulares(); track e.id) {
-          <div class="empleado" [class.ausente]="!vino(e)">
+          <div class="empleado" [class.ausente]="!vino(e)" [class.desplegado]="verPuestos() === e.id">
             <div class="empleado-cabecera">
               <button type="button" class="asistencia" [attr.aria-pressed]="vino(e)" [title]="vino(e) ? 'Tocá si faltó' : 'Tocá si vino'" (click)="alternarAsistencia(e)">
                 <span class="marca" aria-hidden="true">
@@ -42,6 +42,20 @@
                   (click)="alternarComida(e)"
                 >
                   <svg lucideUtensils [strokeWidth]="2.25"></svg> {{ trajoComida(e) ? 'Trajo' : 'Cantina' }}
+                </button>
+                <button
+                  type="button"
+                  class="ver-puestos"
+                  [class.abierto]="verPuestos() === e.id"
+                  [class.cambiado]="menosHoy(e) > 0"
+                  [attr.aria-expanded]="verPuestos() === e.id"
+                  [attr.aria-label]="'Puestos de ' + e.nombre + (menosHoy(e) ? ' (' + menosHoy(e) + ' menos hoy)' : '')"
+                  (click)="verPuestos.set(verPuestos() === e.id ? null : e.id!)"
+                >
+                  @if (menosHoy(e)) {
+                    <span>−{{ menosHoy(e) }}</span>
+                  }
+                  <svg lucideChevronDown [strokeWidth]="2.5"></svg>
                 </button>
               } @else {
                 <span class="falto">Faltó</span>
@@ -243,13 +257,13 @@
 
       <div class="acciones-buscar">
         <button type="button" class="btn-primario" (click)="generar()">
-          <svg lucideWandSparkles [strokeWidth]="2.5"></svg> Generar con los que vinieron
+          <svg lucideWandSparkles [strokeWidth]="2.5"></svg> <span>Generar<span class="largo">&ngsp;con los que vinieron</span></span>
         </button>
         <button type="button" class="btn-secundario" [disabled]="buscando()" (click)="buscar()">
           @if (buscando()) {
             <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg> Buscando…
           } @else {
-            <svg lucideSearch [strokeWidth]="2.5"></svg> Buscar cronograma
+            <svg lucideSearch [strokeWidth]="2.5"></svg> <span>Buscar<span class="largo">&ngsp;cronograma</span></span>
           }
         </button>
       </div>

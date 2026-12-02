@@ -630,3 +630,85 @@ details.orden-rotacion[open] > summary {
 table.reglas .col-horarios {
   min-width: 300px;
 }
+
+.fichas {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .tabla-scroll,
+  .sin-celular {
+    display: none;
+  }
+
+  .fichas {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ficha {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+
+  .ficha summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 2px 14px;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .ficha summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ficha-cuantos {
+    min-width: 26px;
+    font-size: 1.15rem;
+  }
+
+  .ficha-resumen {
+    flex: 1;
+    color: var(--color-text-secondary);
+  }
+
+  .ficha-cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 14px 14px;
+  }
+
+  .ficha-titulo {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+  }
+
+  .ficha-puestos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .ficha-puestos .muestra {
+    padding: 5px 10px;
+    white-space: normal;
+  }
+
+  .ficha-acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .agarre {
+    touch-action: none;
+  }
+}

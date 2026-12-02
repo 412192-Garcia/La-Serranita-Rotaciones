@@ -68,7 +68,8 @@ main {
 
 @media (max-width: 600px) {
   .pagina {
-    padding: 14px 16px 32px;
+    padding: 12px 12px calc(var(--barra-inferior) + 24px);
+    gap: 14px;
   }
 
   .logo {
@@ -79,19 +80,44 @@ main {
     font-size: 1.15rem;
   }
 
+  /* El menú pasa a una barra fija abajo, a mano del pulgar (como en Entradas). */
   .menu {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    width: 100%;
+    gap: 0;
     margin-left: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--color-card-bg);
+    border-top: 1px solid var(--color-border);
+    box-shadow: 0 -2px 10px rgba(17, 24, 39, 0.06);
   }
 
-  .menu a {
+  .menu a,
+  .menu a.activo {
+    flex-direction: column;
     justify-content: center;
-    padding: 9px 4px;
-    font-size: 0.82rem;
-    gap: 5px;
+    gap: 3px;
+    min-height: 60px;
+    box-sizing: border-box;
+    padding: 6px 2px;
+    border-radius: 0;
+    color: var(--color-text-muted);
+    font-size: 0.74rem;
+    box-shadow: none;
+  }
+
+  .menu a.activo {
+    color: var(--color-primary-dark);
+  }
+
+  .menu a svg {
+    width: 22px;
+    height: 22px;
   }
 }
 

@@ -357,9 +357,22 @@ export class EditorCronograma implements OnInit {
 
   /** Decide qué hace el toque según la celda tocada; el arrastre repite lo mismo. */
   empezarPintar(evento: PointerEvent, fila: number, columna: number): void {
-    if (this.editando() || evento.button !== 0) return;
+    // Con el dedo, arrastrar desplaza la grilla: se pinta recién al tocar (pintarConToque).
+    if (this.editando() || evento.button !== 0 || evento.pointerType === 'touch') return;
     evento.preventDefault();
-    (evento.target as HTMLElement).releasePointerCapture?.(evento.pointerId);
+    this.prepararAccion(evento, fila, columna);
+    this.pintar(fila, columna);
+  }
+
+  pintarConToque(evento: MouseEvent, fila: number, columna: number): void {
+    if (this.editando() || (evento as PointerEvent).pointerType !== 'touch') return;
+    this.prepararAccion(evento as PointerEvent, fila, columna);
+    this.pintar(fila, columna);
+    this.accionArrastre = null;
+  }
+
+  private prepararAccion(evento: PointerEvent, fila: number, columna: number): void {
+    if (evento.type === 'pointerdown') (evento.target as HTMLElement).releasePointerCapture?.(evento.pointerId);
     const celda = this.puestos()[fila].celdas[columna] ?? '';
     const h = this.herramienta();
     let accion: Accion;
@@ -381,7 +394,6 @@ export class EditorCronograma implements OnInit {
     }
     this.registrar();
     this.accionArrastre = accion;
-    this.pintar(fila, columna);
   }
 
   seguirPintando(fila: number, columna: number): void {

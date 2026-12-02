@@ -721,3 +721,51 @@ button {
   justify-self: start;
   width: max-content;
 }
+
+/* El cuerpo se achica y desplaza; la cabecera y Guardar quedan siempre a la vista. */
+.cuerpo {
+  flex: 1;
+  min-height: 0;
+}
+
+.cabecera,
+.pie {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .cuerpo {
+    padding: 4px 12px 14px;
+  }
+
+  .pie {
+    gap: 8px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .acciones {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 8px;
+  }
+
+  .fila-horario .tipos {
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn-x,
+  .btn-sumar,
+  .tipo-opcion,
+  .btn-texto.abre-tarde {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .abre input,
+  .fila-horario input,
+  .editor-regla select {
+    min-height: 44px;
+  }
+}

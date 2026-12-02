@@ -90,6 +90,13 @@ export class Reglas implements OnInit {
     });
   }
 
+  /** "3 fijos, 9 rotan" (lo de la regla en una línea, para el celular). */
+  resumenRegla(r: ReglaApertura): string {
+    const fijos = r.fijos.reduce((s, f) => s + f.personas, 0);
+    const rotan = r.lugares.length;
+    return `${fijos} ${fijos === 1 ? 'fijo' : 'fijos'}, ${rotan} ${rotan === 1 ? 'rota' : 'rotan'}`;
+  }
+
   // --- Orden de rotación (se arrastra)
 
   /** El orden de rotación predeterminado, como se está editando. */

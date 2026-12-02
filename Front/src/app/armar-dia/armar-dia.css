@@ -862,3 +862,158 @@ h2 {
     min-height: 40px;
   }
 }
+
+.ver-puestos {
+  display: none;
+}
+
+.acciones-buscar .largo {
+  white-space: pre;
+}
+
+@media (max-width: 600px) {
+  .empleados {
+    gap: 6px;
+  }
+
+  .empleado,
+  .empleado.ausente {
+    gap: 6px;
+    padding: 2px 4px 2px 12px;
+  }
+
+  .empleado-cabecera {
+    gap: 2px;
+  }
+
+  .asistencia {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  .falto {
+    padding-right: 10px;
+  }
+
+  .comida {
+    min-height: 40px;
+  }
+
+  /* Los puestos de cada uno, sólo al tocar la flecha. */
+  .ver-puestos {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .ver-puestos svg {
+    width: 18px;
+    height: 18px;
+    transition: transform 0.15s;
+  }
+
+  .ver-puestos.abierto svg {
+    transform: rotate(180deg);
+  }
+
+  .ver-puestos.cambiado {
+    color: #9b2c1f;
+  }
+
+  .empleado:not(.desplegado):not(.aprendiz) .puestos-hoy {
+    display: none;
+  }
+
+  .puestos-hoy,
+  .aprendiz .tramos {
+    padding: 0 8px 10px 0;
+  }
+
+  .empleado .del-grupo {
+    margin-left: 0;
+    padding-left: 10px;
+  }
+
+  .puesto-hoy,
+  .grupo-hoy .grupo-nombre {
+    font-size: 0.85rem;
+  }
+
+  .puesto-hoy {
+    padding: 2px 12px;
+  }
+
+  .cerrable {
+    padding: 3px 12px;
+    font-size: 0.85rem;
+  }
+
+  .btn-cont {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Generar siempre a mano, arriba de la barra de abajo. */
+  .acciones-buscar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--barra-inferior);
+    z-index: 80;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 8px 12px;
+    background: var(--color-card-bg);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .acciones-buscar .btn-primario {
+    padding: 10px 8px;
+  }
+
+  .acciones-buscar .btn-secundario {
+    padding: 10px 12px;
+  }
+
+  .acciones-buscar .largo {
+    display: none;
+  }
+
+  :host {
+    padding-bottom: 60px;
+  }
+
+  .tarea-gente {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .reparto-filas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reparto-fila select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .nombre {
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
+.acciones-buscar svg {
+  flex: none;
+}

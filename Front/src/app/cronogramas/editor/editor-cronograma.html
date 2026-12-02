@@ -163,6 +163,7 @@
                   [style.color]="e.texto"
                   (pointerdown)="empezarPintar($event, i, k)"
                   (pointerenter)="seguirPintando(i, k)"
+                  (click)="pintarConToque($event, i, k)"
                   (dblclick)="escribir(i, k)"
                 >
                   @if (estaEditando(i, k)) {

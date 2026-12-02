@@ -5,6 +5,9 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Celular**: menú fijo abajo, como en Entradas, y botones y campos del tamaño del dedo. En Armar el día los puestos de
+  cada uno se ven al tocar la flecha y Generar queda siempre a mano. La Planilla y los Recorridos se miran por hora, las
+  Reglas van en fichas y las pestañas de Configuración entran todas. En el editor, el dedo desplaza y un toque pinta.
 - **Planilla más linda**: colores suaves, puestos por zonas (fijos, los que abren más tarde, rotación, comodín y
   descanso) y un recuadro por persona, unido mientras sigue en el mismo puesto o cuando hace varios a la vez.
 - **Recorridos**: pestaña nueva con una fila por persona y todo su día.
