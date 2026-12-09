@@ -1,7 +1,15 @@
 @for (b of bloqueos(); track $index; let i = $index) {
   <div class="bloqueo">
+    <div class="cabeza">
+      <div class="modo" role="group" aria-label="Qué pasa en esos turnos">
+        <button type="button" [class.activa]="!b.soloAlmuerzan" [attr.aria-pressed]="!b.soloAlmuerzan" (click)="cambiar(i, { soloAlmuerzan: false })">No almuerzan</button>
+        <button type="button" [class.activa]="b.soloAlmuerzan" [attr.aria-pressed]="!!b.soloAlmuerzan" (click)="cambiar(i, { soloAlmuerzan: true })">Sólo almuerzan</button>
+      </div>
+      <button type="button" class="btn-quitar" aria-label="Quitar este horario" title="Quitar" (click)="quitar(i)">
+        <svg lucideX [strokeWidth]="2.5"></svg>
+      </button>
+    </div>
     <div class="puestos">
-      <span class="que">No almuerzan</span>
       @for (p of b.puestos; track p) {
         <span class="puesto">
           {{ p }}
@@ -19,17 +27,17 @@
         </select>
       }
     </div>
-    <div class="horas">
-      <span>de</span>
-      <input type="time" aria-label="Desde" [value]="b.desde" (change)="cambiar(i, { desde: valor($event) })" />
-      <span>a</span>
-      <input type="time" aria-label="Hasta" [value]="b.hasta" (change)="cambiar(i, { hasta: valor($event) })" />
-      <button type="button" class="btn-quitar" aria-label="Quitar este horario" title="Quitar" (click)="quitar(i)">
-        <svg lucideX [strokeWidth]="2.5"></svg>
-      </button>
+    <div class="turnos" role="group" [attr.aria-label]="b.soloAlmuerzan ? 'Turnos en que almuerzan' : 'Turnos en que no almuerzan'">
+      <span class="que">{{ b.soloAlmuerzan ? 'en' : 'en' }}</span>
+      @for (h of opciones(b); track h) {
+        <button type="button" class="turno" [class.activa]="turnosDe(b).includes(h)" [class.no]="!b.soloAlmuerzan" [attr.aria-pressed]="turnosDe(b).includes(h)" (click)="alternarTurno(i, h)">{{ h }}</button>
+      }
+      @if (!turnosDe(b).length) {
+        <span class="falta">Elegí al menos un turno.</span>
+      }
     </div>
   </div>
 }
 <button type="button" class="btn-secundario btn-chico agregar" (click)="agregar()">
-  <svg lucidePlus [strokeWidth]="2.5"></svg> Agregar horario sin almuerzo
+  <svg lucidePlus [strokeWidth]="2.5"></svg> Agregar horario de almuerzo de un puesto
 </button>

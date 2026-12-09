@@ -180,9 +180,13 @@ public class GeneradorService {
         // Descansos: la primera mitad de la franja para los que rotan, la segunda para los fijos.
         LocalTime descansoDesde = hora(p.descansoDesde(), "12:00");
         LocalTime descansoHasta = hora(p.descansoHasta(), "13:30");
+        // Los turnos elegidos (12:00 y 13:30, aunque no sean seguidos) o, si no hay, la franja de siempre.
+        List<String> turnos = AlmuerzoService.validarTurnos(p.almuerzo() == null ? null : p.almuerzo().turnos());
         List<Integer> franja = new ArrayList<>();
         for (int k = 0; k < total; k++) {
-            if (!horas.get(k).isBefore(descansoDesde) && !horas.get(k).isAfter(descansoHasta)) franja.add(k);
+            boolean enFranja = turnos.isEmpty() ? !horas.get(k).isBefore(descansoDesde) && !horas.get(k).isAfter(descansoHasta)
+                    : turnos.contains(RotacionService.formatear(horas.get(k)));
+            if (enFranja) franja.add(k);
         }
         Map<Integer, Integer> descansa = new HashMap<>();
         List<Integer> paraRotan = List.of();
@@ -190,7 +194,7 @@ public class GeneradorService {
         List<AlmuerzoDto.Bloqueo> bloqueos = AlmuerzoService.validar(p.almuerzo() == null ? null : p.almuerzo().bloqueos());
         java.util.function.BiPredicate<String, Integer> bloqueado = (puesto, k) -> bloqueos.stream().anyMatch(b ->
                 b.puestos().stream().anyMatch(x -> Nombres.clave(x).equals(Nombres.clave(puesto)))
-                        && !horas.get(k).isBefore(LocalTime.parse(b.desde())) && horas.get(k).isBefore(LocalTime.parse(b.hasta())));
+                        && b.bloquea(RotacionService.formatear(horas.get(k))));
         if (franja.isEmpty()) {
             avisos.add("No hay horarios en la franja de descansos: nadie descansa.");
         } else {

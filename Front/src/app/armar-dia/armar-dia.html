@@ -356,8 +356,10 @@
             @for (t of m.tareas; track t.tareaId) {
               <div class="tarea-fila">
                 <strong>{{ t.nombre }}</strong>
-                @if (t.grupo) {
-                  <span class="tarea-grupo">{{ t.grupo }}</span>
+                @if (t.puesto) {
+                  <span class="tarea-grupo">{{ t.puesto }}</span>
+                } @else if (t.grupo) {
+                  <span class="tarea-grupo">{{ textoCategoria(t.grupo) }}</span>
                 }
                 <span class="tarea-cantidad">{{ t.cantidad === 1 ? '1 persona' : t.cantidad + ' personas' }}</span>
                 <div class="tarea-gente">
@@ -378,6 +380,18 @@
                     }
                   </select>
                 </div>
+                @if (partes(t); as partes) {
+                  @if (partes.length) {
+                    <div class="tarea-partes">
+                      @for (p of partes; track p.nombre) {
+                        <div class="parte">
+                          <strong>{{ p.nombre }}</strong>
+                          <span>{{ p.subtareas.length ? p.subtareas.join(' · ') : 'Ayuda' }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
                 @if (avisoTarea(t); as aviso) {
                   <span class="aviso"><svg lucideTriangleExclamationPoint [strokeWidth]="2.5"></svg> {{ aviso }}</span>
                 }
@@ -392,6 +406,7 @@
         [nombres]="nombres()"
         [acompanantes]="tarjetasAcompanantes()"
         [tareas]="tareasPorNumero()"
+        [resumenTareas]="resumen()"
         (imprimio)="guardarTareasHechas()"
       />
     </section>

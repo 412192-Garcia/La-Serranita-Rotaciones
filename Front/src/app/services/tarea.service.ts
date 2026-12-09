@@ -22,8 +22,14 @@ export class TareaService {
   }
 
   /** fecha: yyyy-MM-dd local. comodinIds: los que están en Comodín apenas abre (hacen las pesadas). */
-  repartir(fecha: string, presentes: { empleadoId: number; acompananteId: number | null }[], comodinIds: number[] = []): Observable<TareaAsignada[]> {
-    return this.http.post<TareaAsignada[]>(`${this.url}/repartir`, { fecha, presentes, comodinIds });
+  repartir(
+    fecha: string,
+    presentes: { empleadoId: number; acompananteId: number | null }[],
+    comodinIds: number[] = [],
+    alAbrir: Record<string, number[]> = {},
+    alCerrar: Record<string, number[]> = {},
+  ): Observable<TareaAsignada[]> {
+    return this.http.post<TareaAsignada[]>(`${this.url}/repartir`, { fecha, presentes, comodinIds, alAbrir, alCerrar });
   }
 
   /** Lo que hizo esa persona en los últimos días (de lo más nuevo a lo más viejo). */

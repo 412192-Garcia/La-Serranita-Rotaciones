@@ -27,23 +27,46 @@ public class AsignadorService {
 
     private static final int FUERA_DE_SU_PRINCIPAL = 60;
     private static final int EN_PRINCIPAL_DE_OTRO = 120;
+    /** Lo que cuesta quedar con el número que sobra: más cuanto menos puestos sabe (se reparte entre lo que sabe). */
+    private static final int SIN_PUESTO = 60;
     /**
      * Poner a alguien en un puesto que no sabe (o que hoy no puede) pesa mucho: cinco veces la prioridad del
      * puesto. Que nadie lo haga pesa lo mismo. Así, en la búsqueda, antes conviene un cronograma más chico
      * con gente libre (un empleado de más pesa 80) que uno con alguien en lo que no sabe.
      */
     static final int POR_NO_SABER = 5;
-    /** Con la cantina cerrada, el que no trajo comida almuerza en el último turno: si no, pesa esto. */
+    /** El que no trajo comida almuerza en un turno con la cantina abierta (o, si cierra en todos, en el último): si no, pesa esto. */
     static final int COME_ANTES_SIN_COMIDA = 30;
 
     /**
-     * Puestos en claves de Nombres.clave(). comeAlFinal: la cantina está cerrada y no trajo comida, así que almuerza
-     * en el último turno.
+     * Puestos en claves de Nombres.clave(). sinCantina: no trajo comida y a esas horas ("12:00") la cantina está
+     * cerrada, así que almuerza en otro turno (si está cerrada en todos, en el último). Vacío: trajo, o la cantina abre.
      */
-    public record Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales, boolean comeAlFinal) {
+    public record Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales, Set<String> sinCantina) {
 
         public Presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales) {
-            this(id, nombre, sabe, hoy, principales, false);
+            this(id, nombre, sabe, hoy, principales, Set.of());
+        }
+
+        public Presente {
+            sinCantina = sinCantina == null ? Set.of() : Set.copyOf(sinCantina);
+        }
+
+        /** El mismo, sin comida y con la cantina cerrada a esas horas. */
+        public Presente conCantinaCerrada(Set<String> horas) {
+            return new Presente(id, nombre, sabe, hoy, principales, horas);
+        }
+
+        /**
+         * En qué turnos de almuerzo (de los que hay) puede almorzar: los que tienen la cantina abierta o, si está
+         * cerrada en todos, el último.
+         */
+        public Set<String> puedeComerEn(List<String> turnos) {
+            if (sinCantina.isEmpty()) return Set.copyOf(turnos);
+            Set<String> abiertos = new java.util.LinkedHashSet<>(turnos);
+            abiertos.removeAll(sinCantina);
+            if (abiertos.isEmpty() && !turnos.isEmpty()) return Set.of(turnos.get(turnos.size() - 1));
+            return abiertos;
         }
     }
 
@@ -67,7 +90,12 @@ public class AsignadorService {
         List<Numero> numeros = numeros(plan);
         Set<String> principalesDeAlguien = new HashSet<>();
         presentes.forEach(p -> principalesDeAlguien.addAll(p.principales()));
-        Integer ultimoTurno = numeros.stream().map(Numero::descanso).filter(java.util.Objects::nonNull).max(Integer::compare).orElse(null);
+        // Los turnos de almuerzo que hay ("12:00", "13:00"), en orden.
+        java.util.TreeMap<Integer, String> turnos = new java.util.TreeMap<>();
+        Map<Integer, String> horaDe = new HashMap<>();
+        plan.horarios().forEach(h -> horaDe.put(h.orden(), RotacionService.formatear(h.hora())));
+        numeros.stream().map(Numero::descanso).filter(java.util.Objects::nonNull).forEach(k -> turnos.put(k, horaDe.get(k)));
+        List<Set<String>> puedeComer = presentes.stream().map(p -> p.puedeComerEn(List.copyOf(turnos.values()))).toList();
 
         int n = Math.max(numeros.size(), presentes.size());
         int[][] costo = new int[n][n];
@@ -75,8 +103,8 @@ public class AsignadorService {
             for (int j = 0; j < n; j++) {
                 costo[i][j] = j < presentes.size()
                         ? costo(numeros.get(i), presentes.get(j), principalesDeAlguien, pesos)
-                        + (presentes.get(j).comeAlFinal() && numeros.get(i).descanso() != null
-                        && !numeros.get(i).descanso().equals(ultimoTurno) ? COME_ANTES_SIN_COMIDA : 0)
+                        + (numeros.get(i).descanso() != null
+                        && !puedeComer.get(j).contains(turnos.get(numeros.get(i).descanso())) ? COME_ANTES_SIN_COMIDA : 0)
                         : numeros.get(i).puestos().keySet().stream().mapToInt(c -> peso(pesos, c) * POR_NO_SABER).sum();
             }
         }
@@ -153,6 +181,12 @@ public class AsignadorService {
             if (!presente.sabe().contains(clave) || !presente.hoy().contains(clave)) c += peso(pesos, clave) * POR_NO_SABER;
         }
         String principal = numero.principal();
+        // El número que casi no tiene puesto (el que sobra, en Comodín): mejor el que sabe más cosas, que puede cubrir
+        // lo que falte. Así el fijo de Baños queda para Evelyn y no para Nancy, que también sabe Minigolf.
+        if (principal == null) {
+            c += SIN_PUESTO / (1 + presente.hoy().size());
+            if (!presente.principales().isEmpty()) c += FUERA_DE_SU_PRINCIPAL;
+        }
         if (principal != null && !presente.principales().contains(principal)) {
             if (!presente.principales().isEmpty()) c += FUERA_DE_SU_PRINCIPAL;
             if (principalesDeAlguien.contains(principal)) c += EN_PRINCIPAL_DE_OTRO;

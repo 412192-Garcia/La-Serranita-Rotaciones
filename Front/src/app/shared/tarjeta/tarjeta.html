@@ -13,7 +13,16 @@
     }
   </div>
   @for (l of tareas(); track l.cuando) {
-    <div class="tarea">{{ l.cuando }}: {{ l.texto }}</div>
+    <div class="tarea">
+      {{ l.cuando }}: {{ l.texto }}
+      @if (l.subtareas?.length) {
+        <ul class="partes">
+          @for (s of l.subtareas; track $index) {
+            <li>{{ s }}</li>
+          }
+        </ul>
+      }
+    </div>
   }
   @for (r of tarjeta().renglones; track $index) {
     <div class="renglon">

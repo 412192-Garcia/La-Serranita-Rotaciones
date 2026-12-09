@@ -1,0 +1,6 @@
+<div class="horas" role="group" aria-label="Turnos de almuerzo">
+  @for (h of horas(); track h) {
+    <button type="button" class="hora" [class.activa]="elegidos().includes(h)" [attr.aria-pressed]="elegidos().includes(h)" (click)="alternar(h)">{{ h }}</button>
+  }
+</div>
+<p class="texto">Almuerzan de {{ texto() }}.</p>

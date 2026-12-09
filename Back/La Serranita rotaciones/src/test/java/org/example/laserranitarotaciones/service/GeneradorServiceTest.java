@@ -459,4 +459,34 @@ class GeneradorServiceTest {
                 .flatMap(k -> PlanRotacion.empleados(descanso.celdas().get(k)).stream().map(n -> Map.entry(n, k)))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
+
+    @Test
+    void seAlmuerzaSoloEnLosTurnosElegidosAunqueNoSeanSeguidos() {
+        PedidoGeneradorDto base = pedido(9);
+        PedidoGeneradorDto p = new PedidoGeneradorDto(base.nombre(), base.afluencia(), base.empleados(), base.desde(), base.hasta(),
+                base.cada(), base.descansoDesde(), base.descansoHasta(), base.fijos(), base.rueda(), base.coberturas(),
+                base.abrenTarde(), new AlmuerzoDto(true, List.of(), List.of("12:00", "13:30")));
+        BorradorDto b = generador.generar(p);
+        List<String> horarios = b.cronograma().horarios();
+        PuestoDto descanso = fila(b.cronograma(), "Descanso");
+        for (int k = 0; k < horarios.size(); k++) {
+            boolean come = !descanso.celdas().get(k).isBlank();
+            assertThat(come).as(horarios.get(k)).isEqualTo(come && List.of("12:00", "13:30").contains(horarios.get(k)));
+        }
+        assertThat(descanso.celdas().get(horarios.indexOf("12:30")) + descanso.celdas().get(horarios.indexOf("13:00"))).isBlank();
+    }
+
+    @Test
+    void conSoloAlmuerzanBanosComeEnEsosTurnos() {
+        PedidoGeneradorDto base = pedido(10);
+        var solo = new AlmuerzoDto.Bloqueo(List.of("Baños"), null, null, true, List.of("13:00"));
+        PedidoGeneradorDto p = new PedidoGeneradorDto(base.nombre(), base.afluencia(), 10, base.desde(), base.hasta(), base.cada(),
+                base.descansoDesde(), base.descansoHasta(), base.fijos(), base.rueda(), base.coberturas(), List.of(),
+                new AlmuerzoDto(true, List.of(solo)));
+        CronogramaDto c = generador.generar(p).cronograma();
+        int deBanos = PlanRotacion.empleados(fila(c, "Baños").celdas().get(0)).get(0);
+        int k = cuandoDescansa(fila(c, "Descanso")).get(deBanos);
+        // El último turno del almuerzo de este día (de 12 a 13): no antes.
+        assertThat(c.horarios().get(k)).isEqualTo("13:00");
+    }
 }

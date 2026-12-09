@@ -444,6 +444,23 @@ h2 {
   height: 16px;
 }
 
+/* La parte de cada uno de una tarea compartida. */
+.tarea-partes {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--color-border);
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.tarea-partes .parte strong {
+  margin-right: 6px;
+  color: var(--color-text);
+}
+
 .tarea-grupo {
   padding: 1px 8px;
   border-radius: 999px;

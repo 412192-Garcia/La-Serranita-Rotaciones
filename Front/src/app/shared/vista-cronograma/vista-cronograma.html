@@ -25,6 +25,11 @@
     <button type="button" [class.activa]="vista() === 'recorridos'" (click)="vista.set('recorridos')">
       <svg lucideRoute [strokeWidth]="2.25"></svg> Recorridos
     </button>
+    @if (resumenTareas().length) {
+      <button type="button" [class.activa]="vista() === 'tareas'" (click)="vista.set('tareas')">
+        <svg lucideListChecks [strokeWidth]="2.25"></svg> Tareas
+      </button>
+    }
   </nav>
 
   @if (vista() === 'tarjetas') {
@@ -139,6 +144,9 @@
                 <span class="nota">{{ f.puesto.nota }}</span>
               }
             </div>
+            @if ($first) {
+              <div class="lineas" [style.grid-row]="f.linea + ' / span ' + z.filas.length * 2" [style.--horas]="cronograma().horarios.length"></div>
+            }
             @for (k of f.cerrados; track k) {
               <div class="cerrado" title="Cerrado" [style.grid-row]="f.linea + ' / span 2'" [style.grid-column]="k + 2">·</div>
             }
@@ -186,6 +194,48 @@
         }
       </section>
     }
+  } @else if (vista() === 'tareas') {
+    @for (m of resumenTareas(); track m.valor) {
+      <section class="panel tareas-momento">
+        <h4>{{ m.texto }} <span class="cuantas">{{ m.tareas.length }}</span></h4>
+        <ul class="tareas-del-dia">
+          @for (t of m.tareas; track t.id) {
+            <li [class]="t.clase" [class.con-aviso]="!!t.aviso">
+              <div class="tarea-cabeza">
+                <span class="tarea-donde">{{ t.donde }}</span>
+                <strong>{{ t.nombre }}</strong>
+                <span class="tarea-quienes">
+                  @for (q of t.quienes; track $index) {
+                    <span class="quien">{{ q }}</span>
+                  } @empty {
+                    <span class="nadie">Sin nadie</span>
+                  }
+                </span>
+              </div>
+              @if (t.aviso) {
+                <p class="tarea-aviso">{{ t.aviso }}</p>
+              }
+              @if (t.partes.length) {
+                <ul class="tarea-partes">
+                  @for (p of t.partes; track p.nombre) {
+                    <li><b>{{ p.nombre }}:</b> {{ p.subtareas.length ? p.subtareas.join(' · ') : 'Ayuda' }}</li>
+                  }
+                </ul>
+              } @else if (t.subtareas.length) {
+                <details class="tarea-pasos">
+                  <summary>{{ t.subtareas.length === 1 ? '1 paso' : t.subtareas.length + ' pasos' }}</summary>
+                  <ol>
+                    @for (s of t.subtareas; track $index) {
+                      <li>{{ s }}</li>
+                    }
+                  </ol>
+                </details>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
   } @else {
     <section class="panel solo-celular por-hora">
       <ng-container [ngTemplateOutlet]="elegirHora" />
@@ -215,6 +265,9 @@
         @for (r of recorridos(); track r.numero; let i = $index) {
           @let e = estiloSuave(r.numero);
           <div class="renglon" [style.grid-row]="i + 2"></div>
+          @if (i === 0) {
+            <div class="lineas" [style.grid-row]="'2 / span ' + recorridos().length" [style.--horas]="cronograma().horarios.length"></div>
+          }
           <div class="puesto" [style.grid-row]="i + 2">
             <span><i class="punto" [style.background-color]="e.fondo"></i>{{ r.nombre }}</span>
           </div>

@@ -236,6 +236,23 @@ final class RespetoReglas {
                     return puntos(repartir(puestos, regla, donde, asientos, pide, gente, pesos, rueda, Map.of()), puestos, pide, gente, pesos);
                 });
         Set<Integer> tocados = new TreeSet<>();
+        // Primero, el que almuerza en un horario que no puede (Baños de 12 a 13) pasa al mejor que sí puede.
+        for (int k : almuerzo.horarios()) {
+            for (int n : List.copyOf(comen.get(k))) {
+                if (almuerzo.puede().test(n, k)) continue;
+                Integer mejor = null;
+                long mejorValor = Long.MIN_VALUE;
+                for (int b : almuerzo.horarios()) {
+                    if (b == k || !almuerzo.puede().test(n, b)) continue;
+                    long v = valor.apply(k, sin(comen.get(k), n)) + valor.apply(b, con(comen.get(b), n));
+                    if (v > mejorValor) {
+                        mejorValor = v;
+                        mejor = b;
+                    }
+                }
+                if (mejor != null) pasar(comen, tocados, k, sin(comen.get(k), n), mejor, con(comen.get(mejor), n));
+            }
+        }
         for (int vuelta = 0; vuelta < gente.size() * 2; vuelta++) {
             long mejor = 0;
             Runnable cambio = null;
@@ -298,6 +315,136 @@ final class RespetoReglas {
         Set<Integer> otro = new TreeSet<>(s);
         otro.add(n);
         return otro;
+    }
+
+    /**
+     * Un fijo de una persona (Baños) lo hace siempre la misma: la que más está ahí. Si en un horario lo hace otro y ella
+     * está libre (en Comodín), se cambian. Si ella está en otro puesto que el otro sabe, también.
+     */
+    static List<PuestoDto> fijosEstables(List<PuestoDto> puestos, Regla regla, Map<Integer, AsignadorService.Presente> gente) {
+        List<List<String>> celdas = new ArrayList<>();
+        puestos.forEach(p -> celdas.add(new ArrayList<>(p.celdas())));
+        int total = puestos.isEmpty() ? 0 : puestos.get(0).celdas().size();
+        int comodin = -1;
+        for (int f = 0; f < puestos.size(); f++) if (Nombres.esLibre(puestos.get(f).nombre())) comodin = f;
+        boolean cambio = false;
+        for (int f = 0; f < puestos.size(); f++) {
+            String clave = Nombres.clave(puestos.get(f).nombre());
+            if (regla.fijos().getOrDefault(clave, 0) != 1 || regla.quietos().contains(clave)) continue;
+            Map<Integer, Integer> veces = new HashMap<>();
+            for (int k = 0; k < total; k++) for (int n : numeros(celdas.get(f).get(k))) veces.merge(n, 1, Integer::sum);
+            Integer dueno = veces.entrySet().stream().max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(Map.Entry::getKey, java.util.Comparator.reverseOrder()))
+                    .map(Map.Entry::getKey).orElse(null);
+            if (dueno == null || !gente.containsKey(dueno) || !gente.get(dueno).hoy().contains(clave)) continue;
+            for (int k = 0; k < total; k++) {
+                List<Integer> aca = numeros(celdas.get(f).get(k));
+                if (aca.size() != 1 || aca.get(0).equals(dueno)) continue;
+                int otro = aca.get(0);
+                int kk = k;
+                List<Integer> deEl = new ArrayList<>();
+                for (int g = 0; g < puestos.size(); g++) if (numeros(celdas.get(g).get(kk)).contains(dueno)) deEl.add(g);
+                // Libre (Comodín o sin celda), o en un solo puesto que el otro sabe; nunca mientras almuerza.
+                boolean libre = deEl.isEmpty() || (deEl.size() == 1 && deEl.get(0) == comodin);
+                boolean cambiable = deEl.size() == 1 && !Nombres.noEsPuesto(puestos.get(deEl.get(0)).nombre())
+                        && !regla.quietos().contains(Nombres.clave(puestos.get(deEl.get(0)).nombre()))
+                        && gente.containsKey(otro) && gente.get(otro).hoy().contains(Nombres.clave(puestos.get(deEl.get(0)).nombre()));
+                if (!libre && !cambiable) continue;
+                celdas.get(f).set(k, String.valueOf(dueno));
+                if (!deEl.isEmpty()) {
+                    int g = deEl.get(0);
+                    Set<Integer> alla = new TreeSet<>(numeros(celdas.get(g).get(k)));
+                    alla.remove(dueno);
+                    alla.add(otro);
+                    celdas.get(g).set(k, texto(alla));
+                } else if (comodin >= 0) {
+                    celdas.get(comodin).set(k, texto(con(new TreeSet<>(numeros(celdas.get(comodin).get(k))), otro)));
+                }
+                cambio = true;
+            }
+        }
+        if (!cambio) return puestos;
+        List<PuestoDto> nuevos = new ArrayList<>();
+        for (int f = 0; f < puestos.size(); f++) {
+            PuestoDto p = puestos.get(f);
+            nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas.get(f), p.roles()));
+        }
+        return nuevos;
+    }
+
+    /**
+     * La Sopladora la hacen los que están en Comodín apenas abre. Para que no sea siempre el mismo (el de la Tirolesa,
+     * que está libre hasta que abre), primero se elige a quién le toca (costo: el que hace más que no la hace, menos) y,
+     * si no está en Comodín, se cambia con uno de los de Comodín mientras ese esté libre desde que abre: el elegido pasa
+     * a Comodín y el otro hace su puesto (si lo sabe). No se toca un fijo (Cajero, Baños) ni lo que no se mueve.
+     * cuantos: cuántos van a la Sopladora; costo: por id de empleado (los que no están no la hacen).
+     */
+    static List<PuestoDto> sopladoraEnComodin(List<PuestoDto> puestos, int cuantos, Map<Long, Integer> costo, Regla regla,
+                                              Map<Integer, AsignadorService.Presente> gente) {
+        int comodin = -1;
+        for (int f = 0; f < puestos.size(); f++) if (Nombres.esLibre(puestos.get(f).nombre())) comodin = f;
+        if (comodin < 0 || cuantos <= 0 || puestos.get(comodin).celdas().isEmpty()) return puestos;
+        List<List<String>> celdas = new ArrayList<>();
+        puestos.forEach(p -> celdas.add(new ArrayList<>(p.celdas())));
+        Set<Integer> alAbrir = new TreeSet<>(numeros(celdas.get(comodin).get(0)));
+        int van = Math.min(cuantos, alAbrir.size());
+        java.util.function.ToIntFunction<Integer> costoDe = n -> gente.get(n) == null ? Integer.MAX_VALUE
+                : costo.getOrDefault(gente.get(n).id(), Integer.MAX_VALUE);
+        List<Integer> candidatos = gente.keySet().stream().filter(n -> costo.containsKey(gente.get(n).id()))
+                .sorted(java.util.Comparator.comparingInt(costoDe).thenComparing(n -> !alAbrir.contains(n)).thenComparing(n -> n))
+                .toList();
+        // Los de Comodín que pueden dejar el lugar: primero los que la hicieron hace menos.
+        List<Integer> cambiables = new ArrayList<>(alAbrir);
+        cambiables.sort(java.util.Comparator.comparingInt(costoDe).reversed().thenComparing(n -> n));
+        int final_comodin = comodin;
+        int elegidos = 0;
+        boolean cambio = false;
+        for (int n : candidatos) {
+            if (elegidos >= van) break;
+            if (alAbrir.contains(n)) {
+                if (cambiables.remove((Integer) n)) elegidos++;
+                continue;
+            }
+            for (int c : new ArrayList<>(cambiables)) {
+                if (!cambiar(celdas, puestos, final_comodin, n, c, regla, gente)) continue;
+                cambiables.remove((Integer) c);
+                elegidos++;
+                cambio = true;
+                break;
+            }
+        }
+        if (!cambio) return puestos;
+        List<PuestoDto> nuevos = new ArrayList<>();
+        for (int f = 0; f < puestos.size(); f++) {
+            PuestoDto p = puestos.get(f);
+            nuevos.add(new PuestoDto(p.nombre(), p.nota(), p.iniciaRotacion(), celdas.get(f), p.roles()));
+        }
+        return nuevos;
+    }
+
+    /** n pasa a Comodín y c a lo de n, desde que abre mientras c siga en Comodín y sepa lo de n. Si no se puede al abrir, nada. */
+    private static boolean cambiar(List<List<String>> celdas, List<PuestoDto> puestos, int comodin, int n, int c, Regla regla,
+                                   Map<Integer, AsignadorService.Presente> gente) {
+        int total = celdas.get(comodin).size();
+        int k = 0;
+        for (; k < total; k++) {
+            if (!numeros(celdas.get(comodin).get(k)).contains(c)) break;
+            List<Integer> deN = new ArrayList<>();
+            for (int g = 0; g < celdas.size(); g++) if (numeros(celdas.get(g).get(k)).contains(n)) deN.add(g);
+            if (deN.size() != 1) break;
+            int g = deN.get(0);
+            String clave = Nombres.clave(puestos.get(g).nombre());
+            if (g == comodin || Nombres.noEsPuesto(puestos.get(g).nombre()) || regla.quietos().contains(clave)
+                    || regla.fijos().containsKey(clave) || gente.get(c) == null || !gente.get(c).hoy().contains(clave)) break;
+            Set<Integer> alla = new TreeSet<>(numeros(celdas.get(g).get(k)));
+            alla.remove(n);
+            alla.add(c);
+            celdas.get(g).set(k, texto(alla));
+            Set<Integer> aca = new TreeSet<>(numeros(celdas.get(comodin).get(k)));
+            aca.remove(c);
+            aca.add(n);
+            celdas.get(comodin).set(k, texto(aca));
+        }
+        return k > 0;
     }
 
     /**

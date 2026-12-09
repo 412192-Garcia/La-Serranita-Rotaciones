@@ -1,0 +1,98 @@
+<div class="barra">
+  <a class="btn-secundario volver" routerLink="/configuracion/empleados"><svg lucideArrowLeft [strokeWidth]="2.5"></svg> Empleados</a>
+  <h2>Edición rápida</h2>
+  @if (!cargando()) {
+    <div class="guardar">
+      <span class="estado" aria-live="polite">
+        @if (cambiados().length) {
+          {{ cambiados().length === 1 ? '1 empleado sin guardar' : cambiados().length + ' empleados sin guardar' }}
+        } @else {
+          <svg lucideCheck [strokeWidth]="2.5"></svg> Sin cambios
+        }
+      </span>
+      <button type="button" class="btn-secundario" [disabled]="!cambiados().length || enviando()" (click)="descartar()">
+        <svg lucideUndo [strokeWidth]="2.5"></svg> Descartar
+      </button>
+      <button type="button" class="btn-primario" [disabled]="!cambiados().length || enviando()" (click)="guardar()">
+        @if (enviando()) {
+          <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg>
+        } @else {
+          <svg lucideSave [strokeWidth]="2.5"></svg>
+        }
+        Guardar
+      </button>
+    </div>
+  }
+</div>
+
+<nav class="pestanas" role="tablist">
+  @for (p of pestanas; track p.valor) {
+    <button type="button" role="tab" [attr.aria-selected]="pestana() === p.valor" [class.activa]="pestana() === p.valor" (click)="elegir(p.valor)">
+      {{ p.texto }}
+    </button>
+  }
+</nav>
+<p class="ayuda">{{ ayuda() }} Tocá el nombre de una columna para tildarla o destildarla a todos.</p>
+
+@if (cargando()) {
+  <section class="panel centrado"><svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg></section>
+} @else if (columnas().length === 0) {
+  <section class="panel centrado vacio">{{ pestana() === 'tareas' ? 'No hay tareas que pidan saber.' : 'No hay puestos cargados.' }}</section>
+} @else {
+  <div class="tabla-envoltura panel">
+    <table>
+      <thead>
+        <tr class="bloques">
+          <th class="esquina" rowspan="2">Empleado</th>
+          @for (b of bloques(); track $index) {
+            <th [attr.colspan]="b.ancho" [class]="'bloque ' + b.clase">{{ b.texto }}</th>
+          }
+        </tr>
+        <tr>
+          @for (c of columnas(); track c.clave) {
+            <th [class]="'columna ' + c.clase">
+              <button type="button" (click)="alternarColumna(c)" [title]="'Tildar o destildar ' + c.texto + ' a todos'">
+                <span class="vertical">{{ c.texto }}</span>
+                <span class="cuantos">{{ cuantos(c) }}</span>
+              </button>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of empleados(); track e.id) {
+          <tr>
+            <th class="nombre" scope="row" [class.cambiado]="cambiados().includes(e)">
+              <span>{{ e.apodo || e.nombre }}</span>
+            </th>
+            @for (c of columnas(); track c.clave) {
+              @let x = casilla(e, c);
+              <td [class]="c.clase">
+                <button
+                  type="button"
+                  class="casilla"
+                  [class.si]="x.si"
+                  [class.bloqueada]="!x.puede"
+                  [class.estrella]="pestana() === 'principales'"
+                  [attr.aria-pressed]="x.si"
+                  [attr.aria-label]="(e.apodo || e.nombre) + ': ' + c.texto"
+                  [title]="x.nota ?? (e.apodo || e.nombre) + ' · ' + c.texto"
+                  [disabled]="!x.puede && !x.si"
+                  (click)="alternar(e, c)"
+                >
+                  @if (x.si) {
+                    @if (pestana() === 'principales') {
+                      <svg lucideStar [strokeWidth]="2.5"></svg>
+                    } @else {
+                      <svg lucideCheck [strokeWidth]="3"></svg>
+                    }
+                  }
+                </button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -1,0 +1,335 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+}
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.volver svg,
+.estado svg,
+.guardar button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.guardar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.guardar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.centrado {
+  display: flex;
+  justify-content: center;
+  color: var(--color-primary);
+}
+
+.vacio {
+  color: var(--color-text-muted);
+}
+
+.ayuda {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.pestanas {
+  display: flex;
+  gap: 6px;
+  border-bottom: 2px solid var(--color-border);
+}
+
+.pestanas button {
+  min-height: 44px;
+  padding: 9px 16px;
+  margin-bottom: -2px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pestanas button.activa {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+/* Colores de cada bloque, como en la pantalla de Tareas. */
+.cat-entrada { --cat: #2f6fb3; --cat-fondo: #e8f0fa; }
+.cat-medio { --cat: #2e8a57; --cat-fondo: #e6f4ec; }
+.cat-fondo { --cat: #c2701c; --cat-fondo: #fbefe2; }
+.cat-sopladora { --cat: #6b4fb3; --cat-fondo: #efeafa; }
+.cat-plancha { --cat: #8a5a3c; --cat-fondo: #f5ece6; }
+.cat-grupos { --cat: #1f2937; --cat-fondo: #eceef1; }
+.cat-puestos,
+.cat-ninguna { --cat: #6b7280; --cat-fondo: #f3f4f6; }
+
+/* La tabla se corre para los costados; el nombre y los encabezados quedan fijos. */
+.tabla-envoltura {
+  padding: 0;
+  overflow: auto;
+  max-height: calc(100vh - 230px);
+  max-height: calc(100dvh - 230px);
+  -webkit-overflow-scrolling: touch;
+}
+
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+}
+
+th,
+td {
+  padding: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-card-bg);
+}
+
+thead th {
+  position: sticky;
+  z-index: 2;
+}
+
+thead tr.bloques th {
+  top: 0;
+  height: 30px;
+}
+
+thead tr:not(.bloques) th {
+  top: 30px;
+}
+
+.esquina {
+  left: 0;
+  z-index: 4 !important;
+  min-width: 150px;
+  padding: 0 14px;
+  text-align: left;
+  vertical-align: bottom;
+  padding-bottom: 10px;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-right: 1px solid var(--color-border);
+}
+
+.bloque {
+  padding: 0 8px;
+  background: var(--cat-fondo);
+  color: var(--cat);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+  border-left: 2px solid var(--cat);
+}
+
+.columna {
+  background: var(--cat-fondo);
+}
+
+.columna button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 46px;
+  height: 176px;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.columna button:hover {
+  color: var(--cat);
+}
+
+.vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-height: 140px;
+  max-width: 40px;
+  overflow: hidden;
+  line-height: 1.15;
+  text-align: left;
+  font-size: 0.82rem;
+}
+
+.cuantos {
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-card-bg);
+  color: var(--cat);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.nombre {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 10px 0 14px;
+  border-right: 1px solid var(--color-border);
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nombre span {
+  display: inline-block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+/* Con cambios sin guardar: una marca a la izquierda del nombre. */
+.nombre.cambiado {
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+tbody tr:hover th,
+tbody tr:hover td {
+  background: var(--color-bg-soft);
+}
+
+td {
+  text-align: center;
+}
+
+.casilla {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* El cuadradito: vacío, o con el color de su bloque si está tildado. */
+.casilla:not(.si)::after {
+  content: '';
+  width: 20px;
+  height: 20px;
+  border: 2px solid #cfd3da;
+  border-radius: 6px;
+}
+
+.casilla.si {
+  color: #fff;
+}
+
+.casilla.si svg {
+  padding: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--cat);
+}
+
+.casilla.estrella.si svg {
+  background: #f2b01e;
+}
+
+/* Lo sabe por su grupo: tildado pero más claro, y no se toca acá. */
+.casilla.bloqueada {
+  cursor: default;
+}
+
+.casilla.bloqueada.si svg {
+  opacity: 0.35;
+}
+
+.casilla:disabled::after {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.casilla:not(.bloqueada):hover::after {
+  border-color: var(--cat);
+}
+
+@media (max-width: 600px) {
+  .pestanas button {
+    flex: 1;
+    padding: 9px 6px;
+  }
+
+  .esquina {
+    min-width: 96px;
+    padding: 0 8px 10px;
+  }
+
+  .nombre {
+    padding: 0 6px 0 8px;
+  }
+
+  .nombre span {
+    max-width: 90px;
+  }
+
+  /* En el celular la tabla crece con la página: sólo se desliza para los costados. */
+  .tabla-envoltura {
+    max-height: none;
+  }
+
+  .columna button {
+    height: 150px;
+  }
+
+  .vertical {
+    max-height: 116px;
+  }
+}

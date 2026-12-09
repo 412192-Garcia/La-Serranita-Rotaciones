@@ -1,10 +1,11 @@
 import { Component, computed, input, output } from '@angular/core';
 import { LucidePlus, LucideX } from '@lucide/angular';
-import { BloqueoAlmuerzo } from '../../models/almuerzo';
+import { BloqueoAlmuerzo, TURNOS_DE_SIEMPRE, mediasHoras, turnosDe } from '../../models/almuerzo';
 import { clavePuesto } from '../../models/empleado';
 
 /**
- * Los horarios en que ciertos puestos no almuerzan (Baños y Cajero de 12 a 13): se eligen los puestos y el horario.
+ * Los turnos en que ciertos puestos no almuerzan (Baños y Cajero de 12 a 13) o en los que sólo almuerzan (más tarde,
+ * para cubrir mientras tanto): se eligen los puestos, el modo y los turnos.
  * Se usa en Configuración → Almuerzo y, para un solo día, en el generador.
  */
 @Component({
@@ -17,6 +18,23 @@ export class BloqueosAlmuerzo {
   bloqueos = input.required<BloqueoAlmuerzo[]>();
   /** Los puestos que se pueden elegir. */
   puestos = input.required<string[]>();
+  /** Los turnos de almuerzo (vacío: los de siempre). Se elige entre ellos. */
+  turnos = input<string[]>([]);
+
+  readonly turnosDe = turnosDe;
+  /** Los turnos para elegir: los del almuerzo y, si alguno viejo quedó afuera, también ese. */
+  opciones(b: BloqueoAlmuerzo): string[] {
+    const base = this.turnos().length ? this.turnos() : TURNOS_DE_SIEMPRE;
+    return [...new Set([...base, ...turnosDe(b)])].sort();
+  }
+
+  alternarTurno(i: number, h: string): void {
+    const b = this.bloqueos()[i];
+    const actual = turnosDe(b);
+    const turnos = actual.includes(h) ? actual.filter((x) => x !== h) : [...actual, h].sort();
+    const fin = turnos.length ? mediasHoras(turnos[turnos.length - 1], '23:30')[1] : '';
+    this.cambiar(i, { turnos, desde: turnos[0] ?? '', hasta: fin ?? '' });
+  }
   cambio = output<BloqueoAlmuerzo[]>();
 
   readonly ordenados = computed(() => [...this.puestos()].sort((a, b) => a.localeCompare(b)));
@@ -27,7 +45,8 @@ export class BloqueosAlmuerzo {
   }
 
   agregar(): void {
-    this.cambio.emit([...this.bloqueos(), { puestos: [], desde: '12:00', hasta: '13:00' }]);
+    const primero = (this.turnos().length ? this.turnos() : TURNOS_DE_SIEMPRE)[0];
+    this.cambio.emit([...this.bloqueos(), { puestos: [], desde: primero, hasta: '', soloAlmuerzan: false, turnos: [primero] }]);
   }
 
   quitar(i: number): void {

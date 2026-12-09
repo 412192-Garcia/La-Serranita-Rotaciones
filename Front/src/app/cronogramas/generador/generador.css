@@ -474,3 +474,7 @@ h3 {
     height: 44px;
   }
 }
+
+.almuerzo-dato {
+  grid-column: 1 / -1;
+}

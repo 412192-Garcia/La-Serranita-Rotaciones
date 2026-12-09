@@ -1,0 +1,15 @@
+<div class="horas" role="group" aria-label="Turnos con la cantina abierta">
+  @for (h of turnos(); track h) {
+    <button
+      type="button"
+      class="hora"
+      [class.activa]="!cerradas().includes(h)"
+      [attr.aria-pressed]="!cerradas().includes(h)"
+      [title]="cerradas().includes(h) ? 'Cerrada a las ' + h + '. Tocá si abre.' : 'Abierta a las ' + h + '. Tocá si está cerrada.'"
+      (click)="alternar(h)"
+    >
+      {{ h }}
+    </button>
+  }
+</div>
+<p class="texto">{{ texto() }}</p>

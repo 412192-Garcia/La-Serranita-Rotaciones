@@ -300,7 +300,7 @@
           }
         </ul>
       }
-      <app-vista-cronograma [cronograma]="b.cronograma" [nombres]="nombres()" [tareas]="tareas()" [refuerzos]="refuerzos()" />
+      <app-vista-cronograma [cronograma]="b.cronograma" [nombres]="nombres()" [tareas]="tareas()" [resumenTareas]="tareasJuntas()" [refuerzos]="refuerzos()" />
     </section>
   }
 </ng-template>
@@ -346,20 +346,13 @@
           <input type="time" aria-label="Hasta" [value]="pedido().hasta" (change)="cambiarYGenerar({ hasta: valor($event) })" />
         </div>
       </div>
-      <div class="simple-dato">
+      <div class="simple-dato almuerzo-dato">
         <span class="etiqueta">Almuerzo</span>
-        <div class="en-linea">
-          <input type="time" aria-label="Almuerzo desde" [value]="pedido().descansoDesde" (change)="cambiarYGenerar({ descansoDesde: valor($event) })" />
-          <span>a</span>
-          <input type="time" aria-label="Almuerzo hasta" [value]="pedido().descansoHasta" (change)="cambiarYGenerar({ descansoHasta: valor($event) })" />
-        </div>
+        <app-turnos-almuerzo [turnos]="almuerzo().turnos ?? []" [desde]="pedido().desde" [hasta]="pedido().hasta" (cambio)="cambiarTurnos($event)" />
       </div>
       <div class="simple-dato">
         <span class="etiqueta">Cantina</span>
-        <div class="opciones">
-          <button type="button" class="chip" [class.activa]="almuerzo().cantinaAbierta" (click)="cambiarAlmuerzo({ cantinaAbierta: true })">Abierta</button>
-          <button type="button" class="chip" [class.activa]="!almuerzo().cantinaAbierta" (click)="cambiarAlmuerzo({ cantinaAbierta: false })">Cerrada</button>
-        </div>
+        <app-cantina-turnos [almuerzo]="almuerzo()" (cambio)="cambiarAlmuerzo($event)" />
       </div>
     </div>
     @if (resumen(); as r) {
@@ -373,11 +366,14 @@
         }
         @for (b of almuerzo().bloqueos; track $index) {
           @if (b.puestos.length) {
-            <li><strong>No almuerzan:</strong> {{ textoBloqueo(b) }}.</li>
+            <li><strong>{{ b.soloAlmuerzan ? 'Sólo almuerzan' : 'No almuerzan' }}:</strong> {{ textoBloqueo(b) }}.</li>
           }
         }
-        @if (!almuerzo().cantinaAbierta && sinComida()) {
-          <li><strong>Cantina cerrada:</strong> {{ sinComida() }} sin comida, almuerzan al final.</li>
+        @if (cantinaCerrada().length && sinComida()) {
+          <li>
+            <strong>Cantina cerrada de {{ textoTurnos(cantinaCerrada()) }}:</strong> {{ sinComida() }} sin comida,
+            {{ cantinaCerrada().length === turnosAlmuerzo().length ? 'almuerzan al final' : 'almuerzan cuando abre' }}.
+          </li>
         }
       </ul>
     }
@@ -398,8 +394,8 @@
       carga en Configuración.
     </p>
     <section class="panel bloque-almuerzo">
-      <span class="etiqueta"><svg lucideUtensils [strokeWidth]="2.25"></svg> Puestos que no almuerzan en un horario (sólo hoy)</span>
-      <app-bloqueos-almuerzo [bloqueos]="almuerzo().bloqueos" [puestos]="nombresCatalogo()" (cambio)="cambiarAlmuerzo({ bloqueos: $event })" />
+      <span class="etiqueta"><svg lucideUtensils [strokeWidth]="2.25"></svg> Almuerzo de algunos puestos (sólo hoy)</span>
+      <app-bloqueos-almuerzo [bloqueos]="almuerzo().bloqueos" [puestos]="nombresCatalogo()" [turnos]="almuerzo().turnos ?? []" (cambio)="cambiarAlmuerzo({ bloqueos: $event })" />
     </section>
     <ng-container [ngTemplateOutlet]="formulario" />
   </details>

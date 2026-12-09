@@ -145,9 +145,23 @@
   left: 14px;
 }
 
+/* La cuadrícula va por encima de los recuadros: se ve dónde empieza y termina cada media hora. */
 .renglon {
+  position: relative;
+  z-index: 1;
   grid-column: 1 / -1;
-  border-top: 1px solid #f0f2f4;
+  border-top: 1px solid #9ca3af;
+  pointer-events: none;
+}
+
+.lineas {
+  position: relative;
+  z-index: 1;
+  grid-column: 2 / -1;
+  border-left: 1px solid #9ca3af;
+  background-image: linear-gradient(to right, transparent calc(100% - 1px), #9ca3af calc(100% - 1px));
+  background-size: calc(100% / var(--horas)) 100%;
+  pointer-events: none;
 }
 
 .puesto {
@@ -159,7 +173,7 @@
   flex-direction: column;
   justify-content: center;
   padding: 4px 4px 4px 12px;
-  border-top: 1px solid #f0f2f4;
+  border-top: 1px solid #9ca3af;
   background: var(--color-card-bg);
   color: var(--color-text);
   font-weight: 600;
@@ -196,8 +210,8 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  margin: 2px 1.5px;
-  padding: 1px 2px;
+  margin: 0;
+  padding: 3px 2px;
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
@@ -347,15 +361,19 @@
     display: none;
   }
 
+  /* Las pestañas (3 o 4) en una fila: el ícono arriba del nombre. */
   .pestanas {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
   }
 
   .pestanas button {
+    flex-direction: column;
     justify-content: center;
-    gap: 6px;
-    font-size: 0.85rem;
+    gap: 3px;
+    padding: 7px 4px;
+    font-size: 0.8rem;
   }
 
   .seguir select {
@@ -540,5 +558,118 @@
 
   .acciones button {
     padding: 8px 4px;
+  }
+}
+
+/* Pestaña Tareas: todas las del día, por momento y con el color de su zona. */
+.tareas-momento {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tareas-momento h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+}
+
+.tareas-momento .cuantas {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+.tareas-del-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tareas-del-dia > li {
+  --cat: #8a8f98;
+  --cat-fondo: #f1f2f4;
+  padding: 9px 12px;
+  border-left: 5px solid var(--cat);
+  border-radius: var(--radius-sm);
+  background: var(--cat-fondo);
+}
+
+.tareas-del-dia > li.cat-entrada { --cat: #2f6fb3; --cat-fondo: #e8f0fa; }
+.tareas-del-dia > li.cat-medio { --cat: #2e8a57; --cat-fondo: #e6f4ec; }
+.tareas-del-dia > li.cat-fondo { --cat: #c2701c; --cat-fondo: #fbefe2; }
+.tareas-del-dia > li.cat-sopladora { --cat: #6b4fb3; --cat-fondo: #efeafa; }
+.tareas-del-dia > li.cat-plancha { --cat: #8a5a3c; --cat-fondo: #f5ece6; }
+
+.tarea-cabeza {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.tarea-donde {
+  color: var(--cat);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tarea-quienes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.tarea-quienes .quien {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--color-card-bg);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.tarea-quienes .nadie {
+  color: var(--color-danger);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.tarea-aviso {
+  margin: 4px 0 0;
+  color: var(--color-danger);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.tarea-partes,
+.tarea-pasos ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--color-text-secondary);
+  font-size: 0.84rem;
+}
+
+.tarea-pasos summary {
+  margin-top: 4px;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .tarea-quienes {
+    margin-left: 0;
+    width: 100%;
   }
 }

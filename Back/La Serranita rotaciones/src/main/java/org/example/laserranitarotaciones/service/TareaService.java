@@ -39,6 +39,22 @@ import java.util.stream.Collectors;
 public class TareaService {
 
     static final int DIAS_DE_MEMORIA = 14;
+    /** Las categorías de tareas: tres zonas del parque y dos tareas pesadas. Se guardan en el campo grupo. */
+    static final List<String> CATEGORIAS = List.of("Entrada", "Medio", "Fondo", "Sopladora", "Plancha");
+    /** Sopladora y Plancha son pesadas: la cantidad sale de cuántos vinieron y no van atadas a un puesto. */
+    static final Set<String> PESADAS = Set.of("Sopladora", "Plancha");
+    /** Cuándo se hacen: la Sopladora, los de Comodín apenas abre; la Plancha, entre todos antes de abrir. */
+    static final Map<String, MomentoTarea> MOMENTO_FIJO = Map.of("Sopladora", MomentoTarea.PESADA, "Plancha", MomentoTarea.APERTURA);
+
+    /**
+     * Cuántas personas hacen la tarea según cuántos vinieron (la planilla del parque): Sopladora 1 hasta 7, 2 hasta 20
+     * y 3 desde 21; Plancha ninguna hasta 6, 1 con 7 u 8, 2 hasta 21 y 3 desde 22. Las demás, una.
+     */
+    static int cantidad(String grupo, int vinieron) {
+        if ("Sopladora".equals(grupo)) return vinieron <= 7 ? 1 : vinieron <= 20 ? 2 : 3;
+        if ("Plancha".equals(grupo)) return vinieron <= 6 ? 0 : vinieron <= 8 ? 1 : vinieron <= 21 ? 2 : 3;
+        return 1;
+    }
     /** Haber hecho la misma tarea ayer cuesta esto; hace DIAS_DE_MEMORIA días, casi nada. */
     private static final int POR_REPETIR = 100;
     /** Para repartir parejo: cada tarea hecha en esos días suma un poco. */
@@ -47,6 +63,7 @@ public class TareaService {
     private final TareaRepository repositorio;
     private final TareaHechaRepository hechas;
     private final EmpleadoService empleados;
+    private final org.example.laserranitarotaciones.repository.PuestoParqueRepository puestos;
 
     @Transactional(readOnly = true)
     public List<TareaDto> listar() {
@@ -117,58 +134,166 @@ public class TareaService {
         }
 
         Historial historial = historial(pedido.fecha());
+        Map<Long, Integer> cuantos = new HashMap<>();
+        repositorio.findAll().forEach(t -> cuantos.put(t.getId(), cantidad(t.getGrupo(), presentes.size())));
         List<Tarea> tareas = repositorio.findAll().stream()
                 .sorted(Comparator.comparing(TareaService::momento).thenComparingInt(TareaService::prioridad)
                         .thenComparing(Tarea::getNombre, String.CASE_INSENSITIVE_ORDER)).toList();
+        // Las atadas a un puesto (Cajero, Baños) las hace el que esté ahí; no entran en el reparto, y ese no recibe otra
+        // tarea de ese momento salvo que sobren.
+        Map<String, List<Long>> alAbrir = porPuesto(pedido.alAbrir());
+        Map<String, List<Long>> alCerrar = porPuesto(pedido.alCerrar());
+        Map<Long, Unidad> unidadDe = new HashMap<>();
+        unidades.values().forEach(u -> u.miembros().forEach(e -> unidadDe.put(e.id(), u)));
+        Map<Long, TareaAsignadaDto> resultado = new HashMap<>();
+        Map<MomentoTarea, Set<Unidad>> usadasPor = new HashMap<>();
+        // Cuántas tareas tiene ya cada uno en ese momento: si sobran tareas, se reparten parejo.
+        Map<MomentoTarea, Map<Unidad, Integer>> cargaPor = new HashMap<>();
+        // La zona de su puesto (Cajero: Entrada): si además hace sectores, mejor que sean de ahí.
+        Map<MomentoTarea, Map<Unidad, Set<String>>> zonaFijaPor = new HashMap<>();
+        for (Tarea t : tareas) {
+            if (t.getPuesto() == null) continue;
+            MomentoTarea momento = momento(t);
+            String cuando = momento == MomentoTarea.CIERRE ? "al cerrar" : "al abrir";
+            List<Long> ids = (momento == MomentoTarea.CIERRE ? alCerrar : alAbrir).getOrDefault(Nombres.clave(t.getPuesto()), List.of())
+                    .stream().filter(unidadDe::containsKey).toList();
+            for (Long id : ids) {
+                Unidad u = unidadDe.get(id);
+                usadasPor.computeIfAbsent(momento, m -> new HashSet<>()).add(u);
+                cargaPor.computeIfAbsent(momento, m -> new HashMap<>()).merge(u, 1, Integer::sum);
+                if (t.getGrupo() != null) {
+                    zonaFijaPor.computeIfAbsent(momento, m -> new HashMap<>()).computeIfAbsent(u, x -> new HashSet<>()).add(t.getGrupo());
+                }
+            }
+            String aviso = ids.isEmpty() ? "Nadie en " + t.getPuesto() + " " + cuando + "." : null;
+            resultado.put(t.getId(), new TareaAsignadaDto(t.getId(), t.getNombre(), ids.size(), ids, aviso, momento, t.getGrupo(),
+                    prioridad(t), List.copyOf(t.getSubtareas()), t.getPuesto()));
+        }
         // Las pesadas las hacen los que están en Comodín apenas abre.
         Set<Long> comodines = new HashSet<>(pedido.comodinIds() == null ? List.of() : pedido.comodinIds());
-        Map<MomentoTarea, Set<Unidad>> usadasPor = new HashMap<>();
-        Map<Long, TareaAsignadaDto> resultado = new HashMap<>();
+        Map<Long, List<Unidad>> elegidasPor = new HashMap<>();
+        Map<Long, String> avisos = new HashMap<>();
         // Primero las más importantes; entre ellas, las que piden saber y tienen menos gente que pueda; después las más
         // grandes. Así, si no alcanza la gente, quedan sin hacer las de menos prioridad.
         List<Tarea> orden = tareas.stream()
+                .filter(t -> t.getPuesto() == null)
                 .sorted(Comparator.comparingInt(TareaService::prioridad)
                         .thenComparing((Tarea t) -> !t.isRequiereSaber())
                         .thenComparingLong(t -> unidades.values().stream().filter(u -> puede(u, t)).count())
-                        .thenComparing(Comparator.comparingInt(Tarea::getCantidad).reversed()))
+                        .thenComparing(Comparator.comparingInt((Tarea t) -> cuantos.get(t.getId())).reversed()))
                 .toList();
 
         for (Tarea t : orden) {
             MomentoTarea momento = momento(t);
             Set<Unidad> usadas = usadasPor.computeIfAbsent(momento, m -> new HashSet<>());
+            Map<Unidad, Integer> carga = cargaPor.computeIfAbsent(momento, m -> new HashMap<>());
             java.util.function.Predicate<Unidad> disponible = u -> momento != MomentoTarea.PESADA || comodines.contains(u.lider().id());
+            // La Plancha (antes de abrir), mejor a los que no van a Comodín: así nadie hace Plancha y Sopladora.
+            boolean evitarComodines = momento != MomentoTarea.PESADA && t.getGrupo() != null && PESADAS.contains(t.getGrupo());
+            // La Sopladora, al que hace más que no la hace (el mismo orden con que el generador eligió a los de Comodín).
+            Map<Long, Integer> turnoSopladora = "Sopladora".equals(t.getGrupo())
+                    ? sopladora(pedido.fecha(), presentes.stream().map(PresenteTareaDto::empleadoId).toList()).costo() : Map.of();
             List<Unidad> elegidas = new ArrayList<>();
-            int faltan = t.getCantidad();
-            // Primero los que no tienen tarea; si no alcanza, alguien hace dos (menos en las de prioridad 3: esas se
-            // hacen sólo si sobra gente).
-            for (boolean repetir : prioridad(t) >= 3 ? new boolean[]{false} : new boolean[]{false, true}) {
+            int cantidad = cuantos.get(t.getId());
+            int faltan = cantidad;
+            // Primero los que no tienen tarea; si no alcanza, alguien hace dos (menos en las de prioridad 3, que se hacen
+            // sólo si sobra gente, y en la Sopladora: con dos máquinas, no la hace uno dos veces).
+            boolean sinRepetir = prioridad(t) >= 3 || momento == MomentoTarea.PESADA;
+            for (boolean repetir : sinRepetir ? new boolean[]{false} : new boolean[]{false, true}) {
                 while (faltan > 0) {
                     int resto = faltan;
                     Unidad mejor = unidades.values().stream()
                             .filter(u -> disponible.test(u) && puede(u, t) && !elegidas.contains(u) && (repetir || !usadas.contains(u)))
                             .min(Comparator.comparing((Unidad u) -> u.tamano() > resto)
+                                    .thenComparing(u -> evitarComodines && comodines.contains(u.lider().id()))
+                                    .thenComparingInt(u -> turnoSopladora.getOrDefault(u.lider().id(), 0))
+                                    .thenComparingInt(u -> carga.getOrDefault(u, 0))
                                     .thenComparingInt(u -> historial.costo(u, t.getId()))
                                     .thenComparing(u -> u.lider().nombre(), String.CASE_INSENSITIVE_ORDER))
                             .orElse(null);
                     if (mejor == null) break;
                     elegidas.add(mejor);
                     usadas.add(mejor);
+                    carga.merge(mejor, 1, Integer::sum);
                     faltan -= mejor.tamano();
                 }
             }
             String aviso = null;
-            if (elegidas.isEmpty() && momento == MomentoTarea.PESADA && unidades.values().stream().noneMatch(disponible)) {
+            if (cantidad == 0) {
+                // Con poca gente (Plancha con 6 o menos) ese día no se hace.
+            } else if (elegidas.isEmpty() && momento == MomentoTarea.PESADA && unidades.values().stream().noneMatch(disponible)) {
                 aviso = "Nadie queda en Comodín al abrir.";
             } else if (elegidas.isEmpty() && t.isRequiereSaber()) aviso = "Nadie de los que vinieron sabe hacerla.";
-            else if (faltan > 0) aviso = faltan == 1 ? "Falta 1 persona." : "Faltan " + faltan + " personas.";
-            List<Long> ids = elegidas.stream().flatMap(u -> u.miembros().stream()).map(EmpleadoDto::id).toList();
-            resultado.put(t.getId(), new TareaAsignadaDto(t.getId(), t.getNombre(), t.getCantidad(), ids, aviso, momento,
-                    t.getGrupo(), prioridad(t)));
+            else if (faltan > 0 && momento == MomentoTarea.PESADA) {
+                aviso = (faltan == 1 ? "Falta 1 persona" : "Faltan " + faltan + " personas") + " en Comodín al abrir.";
+            } else if (faltan > 0) aviso = faltan == 1 ? "Falta 1 persona." : "Faltan " + faltan + " personas.";
+            elegidasPor.put(t.getId(), elegidas);
+            avisos.put(t.getId(), aviso);
+        }
+        // El que hace dos o más sectores, que sean de la misma zona (no Entrada y Tobogán, en las dos puntas).
+        for (MomentoTarea m : List.of(MomentoTarea.APERTURA, MomentoTarea.CIERRE)) {
+            juntarPorZona(orden.stream().filter(t -> momento(t) == m).toList(), elegidasPor, zonaFijaPor.getOrDefault(m, Map.of()));
+        }
+        for (Tarea t : orden) {
+            List<Long> ids = elegidasPor.get(t.getId()).stream().flatMap(u -> u.miembros().stream()).map(EmpleadoDto::id).toList();
+            resultado.put(t.getId(), new TareaAsignadaDto(t.getId(), t.getNombre(), cuantos.get(t.getId()), ids, avisos.get(t.getId()),
+                    momento(t), t.getGrupo(), prioridad(t), List.copyOf(t.getSubtareas()), null));
         }
         return tareas.stream().map(t -> resultado.get(t.getId())).toList();
     }
 
+    /** Quiénes están en cada puesto, por la clave del puesto: "Cajero 1" y "Cajero 2" cuentan como Cajero. */
+    private static Map<String, List<Long>> porPuesto(Map<String, List<Long>> filas) {
+        Map<String, List<Long>> r = new HashMap<>();
+        if (filas == null) return r;
+        filas.forEach((fila, ids) -> {
+            if (ids == null) return;
+            String clave = Nombres.clave(fila).replaceAll("\\s*\\d+$", "");
+            List<Long> lista = r.computeIfAbsent(clave, k -> new ArrayList<>());
+            ids.stream().filter(id -> id != null && !lista.contains(id)).forEach(lista::add);
+        });
+        return r;
+    }
+
+    /**
+     * Cambia de a pares tareas de un solo encargado entre dos personas (que puedan hacer la del otro y sean del mismo
+     * tamaño) mientras eso baje cuántas zonas distintas le tocan a cada uno. Nadie gana ni pierde tareas.
+     */
+    private static void juntarPorZona(List<Tarea> tareas, Map<Long, List<Unidad>> elegidasPor, Map<Unidad, Set<String>> fijas) {
+        List<Tarea> deZona = tareas.stream()
+                .filter(t -> t.getGrupo() != null && !PESADAS.contains(t.getGrupo()) && elegidasPor.get(t.getId()).size() == 1)
+                .toList();
+        boolean mejoro = true;
+        for (int vuelta = 0; mejoro && vuelta < 50; vuelta++) {
+            mejoro = false;
+            for (int i = 0; i < deZona.size(); i++) {
+                for (int j = i + 1; j < deZona.size(); j++) {
+                    Tarea a = deZona.get(i), b = deZona.get(j);
+                    Unidad ua = elegidasPor.get(a.getId()).get(0), ub = elegidasPor.get(b.getId()).get(0);
+                    if (ua == ub || a.getGrupo().equals(b.getGrupo()) || ua.tamano() != ub.tamano()) continue;
+                    if (!puede(ub, a) || !puede(ua, b)) continue;
+                    int antes = zonas(ua, deZona, elegidasPor, fijas) + zonas(ub, deZona, elegidasPor, fijas);
+                    elegidasPor.put(a.getId(), List.of(ub));
+                    elegidasPor.put(b.getId(), List.of(ua));
+                    if (zonas(ua, deZona, elegidasPor, fijas) + zonas(ub, deZona, elegidasPor, fijas) < antes) {
+                        mejoro = true;
+                    } else {
+                        elegidasPor.put(a.getId(), List.of(ua));
+                        elegidasPor.put(b.getId(), List.of(ub));
+                    }
+                }
+            }
+        }
+    }
+
+    private static int zonas(Unidad u, List<Tarea> tareas, Map<Long, List<Unidad>> elegidasPor, Map<Unidad, Set<String>> fijas) {
+        Set<String> z = new HashSet<>(fijas.getOrDefault(u, Set.of()));
+        tareas.stream().filter(t -> elegidasPor.get(t.getId()).contains(u)).forEach(t -> z.add(t.getGrupo()));
+        return z.size();
+    }
+
     private static MomentoTarea momento(Tarea t) {
+        if (t.getGrupo() != null && MOMENTO_FIJO.containsKey(t.getGrupo())) return MOMENTO_FIJO.get(t.getGrupo());
         return t.getMomento() == null ? MomentoTarea.APERTURA : t.getMomento();
     }
 
@@ -187,6 +312,40 @@ public class TareaService {
 
     private static boolean puede(Unidad u, Tarea t) {
         return !t.isRequiereSaber() || u.lider().tareas().contains(t.getId());
+    }
+
+    /** Cuántos días se mira para que la Sopladora rote: es una sola tarea y la hacen pocos, así que más que las otras. */
+    static final int DIAS_SOPLADORA = 30;
+
+    /** Quiénes hacen la Sopladora hoy y quién debería: cuántos van y, por persona, qué tanto la hizo hace poco. */
+    public record Sopladora(int cuantos, Map<Long, Integer> costo) {
+    }
+
+    /**
+     * Para que el generador ponga en Comodín al abrir a los que les toca la Sopladora (y no siempre al mismo, el de la
+     * Tirolesa). costo: menos es mejor; cuenta cuántas veces la hizo en los últimos DIAS_SOPLADORA días y, entre los
+     * que la hicieron igual, cuán reciente. Los que están aprendiendo no la hacen solos: no entran.
+     */
+    @Transactional(readOnly = true)
+    public Sopladora sopladora(LocalDate fecha, List<Long> ids) {
+        Set<Long> deSopladora = repositorio.findAll().stream().filter(t -> "Sopladora".equals(t.getGrupo())).map(Tarea::getId)
+                .collect(Collectors.toSet());
+        if (deSopladora.isEmpty() || ids.isEmpty()) return new Sopladora(0, Map.of());
+        Map<Long, Integer> veces = new HashMap<>();
+        Map<Long, LocalDate> ultima = new HashMap<>();
+        for (TareaHecha h : hechas.findByFechaBetween(fecha.minusDays(DIAS_SOPLADORA), fecha.minusDays(1))) {
+            if (!deSopladora.contains(h.getIdTarea())) continue;
+            veces.merge(h.getIdEmpleado(), 1, Integer::sum);
+            ultima.merge(h.getIdEmpleado(), h.getFecha(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+        Map<Long, Integer> costo = new HashMap<>();
+        for (EmpleadoDto e : empleados.buscar(ids)) {
+            if (e.enEntrenamiento()) continue;
+            LocalDate u = ultima.get(e.id());
+            int reciente = u == null ? 0 : (int) Math.max(0, DIAS_SOPLADORA + 1 - ChronoUnit.DAYS.between(u, fecha));
+            costo.put(e.id(), veces.getOrDefault(e.id(), 0) * 100 + reciente);
+        }
+        return new Sopladora(cantidad("Sopladora", ids.size()), costo);
     }
 
     /** Lo hecho en los últimos días, para no repetir y repartir parejo. */
@@ -222,26 +381,45 @@ public class TareaService {
     }
 
     private static TareaDto aDto(Tarea t) {
-        return new TareaDto(t.getId(), t.getNombre(), t.getCantidad(), t.isRequiereSaber(), momento(t), t.getGrupo(), prioridad(t));
+        return new TareaDto(t.getId(), t.getNombre(), t.getCantidad(), t.isRequiereSaber(), momento(t), t.getGrupo(), prioridad(t),
+                List.copyOf(t.getSubtareas()), t.getPuesto());
     }
 
     private void aplicar(Tarea t, TareaDto dto) {
         String nombre = dto.nombre() == null ? "" : dto.nombre().trim();
         if (nombre.isEmpty()) throw new ValidacionException("Falta el nombre.");
         if (nombre.length() > 60) throw new ValidacionException("El nombre es muy largo.");
-        if (dto.cantidad() < 1 || dto.cantidad() > 20) throw new ValidacionException("La cantidad tiene que ser de 1 a 20.");
         boolean repetida = repositorio.findAll().stream()
                 .anyMatch(o -> !o.getId().equals(t.getId()) && Nombres.clave(o.getNombre()).equals(Nombres.clave(nombre)));
         if (repetida) throw new ValidacionException("Ya hay una tarea " + nombre + ".");
         int prioridad = dto.prioridad() == null ? 2 : dto.prioridad();
         if (prioridad < 1 || prioridad > 3) throw new ValidacionException("La prioridad tiene que ser de 1 a 3.");
-        String grupo = dto.grupo() == null || dto.grupo().isBlank() ? null : dto.grupo().trim().replaceAll("\\s+", " ");
-        if (grupo != null && grupo.length() > 40) throw new ValidacionException("El grupo es muy largo.");
+        String grupo = dto.grupo() == null || dto.grupo().isBlank() ? null : CATEGORIAS.stream()
+                .filter(c -> c.equalsIgnoreCase(dto.grupo().trim())).findFirst()
+                .orElseThrow(() -> new ValidacionException("La categoría tiene que ser Entrada, Medio, Fondo, Sopladora o Plancha."));
         t.setNombre(nombre);
-        t.setCantidad(dto.cantidad());
-        t.setRequiereSaber(dto.requiereSaber());
-        t.setMomento(dto.momento() == null ? MomentoTarea.APERTURA : dto.momento());
+        // La cantidad ya no se elige: se calcula al repartir (ver cantidad()).
+        t.setCantidad(1);
+        // Por defecto pide saber: sólo si dice que no, la hace cualquiera.
+        t.setRequiereSaber(!Boolean.FALSE.equals(dto.requiereSaber()));
+        t.setMomento(grupo != null && MOMENTO_FIJO.containsKey(grupo) ? MOMENTO_FIJO.get(grupo)
+                : dto.momento() == null ? MomentoTarea.APERTURA : dto.momento());
         t.setGrupo(grupo);
         t.setPrioridad(prioridad);
+        List<String> subtareas = (dto.subtareas() == null ? List.<String>of() : dto.subtareas()).stream()
+                .filter(s -> s != null && !s.isBlank()).map(s -> s.trim().replaceAll("\\s+", " ")).toList();
+        if (subtareas.size() > 30) throw new ValidacionException("Son muchas subtareas (hasta 30).");
+        if (subtareas.stream().anyMatch(s -> s.length() > 400)) throw new ValidacionException("Una subtarea es muy larga.");
+        String puesto = null;
+        if (dto.puesto() != null && !dto.puesto().isBlank()) {
+            puesto = puestos.findByClave(Nombres.clave(dto.puesto())).map(p -> p.getNombre())
+                    .orElseThrow(() -> new ValidacionException("No hay un puesto " + dto.puesto().trim() + "."));
+            if (grupo == null || PESADAS.contains(grupo)) {
+                throw new ValidacionException("Una tarea de un puesto va en una zona: Entrada, Medio o Fondo.");
+            }
+        }
+        t.setPuesto(puesto);
+        t.getSubtareas().clear();
+        t.getSubtareas().addAll(subtareas);
     }
 }

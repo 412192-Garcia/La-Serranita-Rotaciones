@@ -5,6 +5,52 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Cantina por turno**: ya no es "abierta" o "cerrada" para todo el almuerzo: se prende cada turno en que abre (puede
+  estar cerrada a las 12 y abrir a las 12:30). Los que no trajeron comida almuerzan en un turno con la cantina abierta;
+  si está cerrada en todos, en el último, como antes. Lo de siempre en Configuración → Almuerzo; al generar se cambia
+  sólo por hoy.
+- **Categorías de tareas**: cada tarea va en Zona de la entrada, Zona del medio, Zona del fondo, Sopladora o Plancha
+  (en lugar del grupo escrito a mano). Las de Sopladora y Plancha son pesadas: las hacen siempre los de Comodín apenas
+  abre.
+- **Pantalla de Tareas**: tres pestañas (Apertura, Pesadas, Cierre) y, dentro, un bloque de color por categoría con su
+  botón Agregar. Cada tarea se abre para editarla: nombre, subtareas, prioridad, categoría y cuándo.
+- **Tareas de un puesto**: una tarea se puede atar a un puesto (Cajero, Casa del zorrito, Baños). No se reparte: la hace
+  el que esté en ese puesto al abrir, o al cerrar si es de cierre. Van en su zona, al final y marcadas con el puesto;
+  si esa persona además hace sectores, le tocan de la misma zona. Quedaron cargadas las de Boletería (Entrada), Casa del
+  zorrito y Baños (Fondo) de la planilla.
+- **Pestaña Tareas**: junto a Tarjetas, Planilla y Recorridos (en Armar el día y al generar), todas las tareas del día
+  por momento, con el color de su zona, quiénes las hacen, la parte de cada uno si son varios y los avisos.
+- **Edición rápida de empleados**: desde la lista de Empleados, una tabla con todos y una casilla por tarea, puesto o
+  estrella (tres pestañas). Los cambios se guardan juntos con Guardar (o se descartan), y avisa si se sale sin guardar;
+  tocando el nombre de una columna se tilda o destilda a todos. Lo que alguien sabe por un grupo (Parque) se ve más
+  claro y se cambia desde el grupo.
+- **Las tareas piden saber por defecto**: una tarea nueva la hacen sólo los que la tienen en su ficha, salvo que se marque
+  "La hace cualquiera". En la lista se marca la excepción ("La hace cualquiera") en vez de "Pide saber".
+- **La Sopladora rota**: al generar con los que vinieron, primero se ve a quién le toca la Sopladora (el que hace más
+  que no la hace, en los últimos 30 días) y a ese se lo pone en Comodín apenas abre, cambiándolo con uno de los de
+  Comodín que sepa hacer su puesto. Así no la hace siempre el de la Tirolesa. No se toca a los fijos (Cajero, Baños).
+- **Plancha antes de abrir**: la Plancha se hace antes de abrir, entre todos, y prefiere a los que no van a Comodín; la
+  Sopladora la hacen los de Comodín apenas abre, sin que nadie la repita. Si no alcanzan, avisa "Falta 1 persona en
+  Comodín al abrir." La pestaña Pesadas ahora se llama Comodín.
+- **Sectores cerca**: el que abre o cierra dos o más sectores los tiene en la misma zona (entrada, medio o fondo) siempre
+  que se pueda, en vez de uno en cada punta del parque.
+- **Subtareas**: cada tarea tiene sus pasos en orden (Abrir Tobogán: destapar el cajón de alfombras, revisar los
+  toboganes, armar conos…). Si una tarea la hacen dos o más, se reparten las subtareas en orden y parejo; el que está en
+  entrenamiento hace la parte de su acompañante. En Armar el día se ve la parte de cada uno y en la tarjeta, la suya.
+- Cargadas las tareas de abrir y cerrar cada sector, con sus subtareas, de la planilla del parque.
+- **Tareas sin "Personas"**: cada tarea la hace una persona. Sopladora y Plancha van según cuántos vinieron, como en la
+  planilla del parque: Sopladora 1 hasta 7, 2 hasta 20 y 3 desde 21; Plancha ninguno hasta 6, 1 con 7 u 8, 2 hasta 21 y
+  3 desde 22.
+- Arreglado: si había más tareas que gente, todas las que sobraban le tocaban a la misma persona. Ahora se reparten
+  parejo.
+- **Almuerzo de algunos puestos**: se eligen los turnos (no "de 12 a 13") y el modo: "No almuerzan" o "Sólo almuerzan".
+  Con "Sólo almuerzan a las 13:30", Baños y Cajero comen más tarde y mientras tanto cubren su puesto. Lo guardado
+  antes sigue igual.
+- **Turnos de almuerzo**: en vez de "de 12 a 13:30", se prenden las medias horas en que se almuerza, aunque no sean
+  seguidas (de 12 a 12:30 y de 13:30 a 14). Lo de siempre en Configuración → Almuerzo; al generar se cambia sólo por hoy.
+- Arreglado: un fijo de una persona (Baños) podía pasar a otra mientras la de siempre esperaba en Comodín, y esa podía
+  almorzar en un horario sin almuerzo. Ahora lo hace siempre la misma y almuerza fuera de ese horario.
+- **Planilla**: sin espacios blancos entre recuadros y con cuadrícula gris por encima, para ver bien cada media hora.
 - **Celular**: menú fijo abajo, como en Entradas, y botones y campos del tamaño del dedo. En Armar el día los puestos de
   cada uno se ven al tocar la flecha y Generar queda siempre a mano. La Planilla y los Recorridos se miran por hora, las
   Reglas van en fichas y las pestañas de Configuración entran todas. En el editor, el dedo desplaza y un toque pinta.

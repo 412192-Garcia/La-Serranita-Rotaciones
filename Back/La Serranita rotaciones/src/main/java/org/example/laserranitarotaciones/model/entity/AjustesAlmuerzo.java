@@ -15,7 +15,7 @@ import lombok.Setter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** El almuerzo de siempre (una sola fila, id 1): si abre la cantina y los puestos que no almuerzan en un horario. */
+/** El almuerzo de siempre (una sola fila, id 1): en qué turnos abre la cantina y los puestos que no almuerzan en un horario. */
 @Entity
 @Table(name = "ajustes_almuerzo")
 @Getter
@@ -36,4 +36,18 @@ public class AjustesAlmuerzo {
     @OrderColumn(name = "orden")
     @Column(name = "bloqueo", nullable = false, length = 300)
     private List<String> bloqueos = new ArrayList<>();
+
+    /** "12:00", "13:30": en qué medias horas se almuerza. Vacío: la franja de siempre. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "ajustes_almuerzo_turnos", joinColumns = @JoinColumn(name = "id_ajustes"))
+    @OrderColumn(name = "orden")
+    @Column(name = "turno", nullable = false, length = 5)
+    private List<String> turnos = new ArrayList<>();
+
+    /** "12:00": en qué turnos está cerrada la cantina. Vacío: manda cantinaAbierta (abierta o cerrada en todos). */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "ajustes_almuerzo_cantina_cerrada", joinColumns = @JoinColumn(name = "id_ajustes"))
+    @OrderColumn(name = "orden")
+    @Column(name = "turno", nullable = false, length = 5)
+    private List<String> cantinaCerrada = new ArrayList<>();
 }

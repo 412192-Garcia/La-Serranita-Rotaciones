@@ -25,7 +25,7 @@ import { DiaService } from '../services/dia.service';
 import { PuestoService } from '../services/puesto.service';
 import { GrupoPuestos } from '../models/grupo';
 import { forkJoin } from 'rxjs';
-import { LineaTarea, MOMENTOS, TareaAsignada, comodinesAlAbrir, lineasDeTareas } from '../models/tarea';
+import { LineaTarea, MOMENTOS, TareaAsignada, avisoDeTarea, comodinesAlAbrir, resumenTareas, lineasDeTareas, ordenCategoria, partesDeSubtareas, quienesEnPuestos, textoCategoria } from '../models/tarea';
 import { hoyLocal as fechaDeHoy } from '../shared/fecha';
 import { ToastService } from '../shared/toast/toast.service';
 import { TarjetaAcompanante, VistaCronograma } from '../shared/vista-cronograma/vista-cronograma';
@@ -329,7 +329,7 @@ export class ArmarDia implements OnInit {
         nombre: nombreCorto(e),
         detalle: `acompaña a ${nombres.join(' y a ')}`,
         tarjeta: { empleado: 0, descanso, renglones },
-        tareas: lineasDeTareas(this.tareasDelDia(), e.id!, (id) => this.nombreDe(id)),
+        tareas: lineasDeTareas(this.tareasDelDia(), e.id!, (id) => this.nombreDe(id), this.companeroDe()),
       });
     }
     return resultado;
@@ -348,11 +348,26 @@ export class ArmarDia implements OnInit {
     ];
   }
 
+  /** El que está en entrenamiento → su acompañante: hacen la misma parte de una tarea. */
+  companeroDe = computed(() => {
+    const mapa = new Map(this.presentesParaTareas().filter((p) => p.acompananteId != null).map((p) => [p.empleadoId, p.acompananteId!]));
+    return (id: number) => mapa.get(id) ?? null;
+  });
+
+  /** La parte de cada uno de una tarea compartida (vacío si la hace uno solo). */
+  partes(t: TareaAsignada): { nombre: string; subtareas: string[] }[] {
+    const p = partesDeSubtareas(t, this.companeroDe());
+    return t.empleadoIds.filter((id) => p.has(id)).map((id) => ({ nombre: this.nombreDe(id), subtareas: p.get(id)! }));
+  }
+
   repartirTareas(): void {
     // Las pesadas las hacen los que quedan en Comodín apenas abre.
     const c = this.cronograma();
     const comodines = c ? comodinesAlAbrir(c, (n) => this.asignacion().get(n)) : [];
-    this.tareasApi.repartir(fechaDeHoy(), this.presentesParaTareas(), comodines).subscribe({
+    const idDe = (n: number) => this.asignacion().get(n);
+    const alAbrir = c ? quienesEnPuestos(c, idDe, 'abrir') : {};
+    const alCerrar = c ? quienesEnPuestos(c, idDe, 'cerrar') : {};
+    this.tareasApi.repartir(fechaDeHoy(), this.presentesParaTareas(), comodines, alAbrir, alCerrar).subscribe({
       next: (t) => this.tareasDelDia.set(t),
       error: (e) => this.toast.error(mensajeDeError(e, 'No se pudieron repartir las tareas.')),
     });
@@ -379,17 +394,16 @@ export class ArmarDia implements OnInit {
 
   /** Lo que se ve debajo de cada tarea: si faltan personas. */
   avisoTarea(t: TareaAsignada): string | null {
-    const faltan = t.cantidad - t.empleadoIds.length;
-    if (t.empleadoIds.length === 0 && t.aviso) return t.aviso;
-    if (faltan === 1) return 'Falta 1 persona.';
-    if (faltan > 1) return `Faltan ${faltan} personas.`;
-    return null;
+    return avisoDeTarea(t);
   }
+
+  /** Para la pestaña Tareas de la vista del cronograma. */
+  resumen = computed(() => resumenTareas(this.tareasDelDia(), (id) => this.nombreDe(id), this.companeroDe()));
 
   tareasPorNumero = computed(() => {
     const mapa = new Map<number, LineaTarea[]>();
     this.asignacion().forEach((id, numero) => {
-      const lineas = id == null ? [] : lineasDeTareas(this.tareasDelDia(), id, (x) => this.nombreDe(x));
+      const lineas = id == null ? [] : lineasDeTareas(this.tareasDelDia(), id, (x) => this.nombreDe(x), this.companeroDe());
       if (lineas.length) mapa.set(numero, lineas);
     });
     return mapa;
@@ -397,8 +411,15 @@ export class ArmarDia implements OnInit {
 
   /** Las tareas del día por momento (antes de abrir, pesadas, al cierre), para mostrarlas agrupadas. */
   tareasPorMomento = computed(() =>
-    MOMENTOS.map((m) => ({ ...m, tareas: this.tareasDelDia().filter((t) => (t.momento ?? 'APERTURA') === m.valor) })).filter((m) => m.tareas.length),
+    MOMENTOS.map((m) => ({
+      ...m,
+      tareas: this.tareasDelDia()
+        // Las que ese día no se hacen (Plancha con poca gente) no se muestran.
+        .filter((t) => (t.momento ?? 'APERTURA') === m.valor && t.cantidad > 0)
+        .sort((a, b) => ordenCategoria(a.grupo) - ordenCategoria(b.grupo)),
+    })).filter((m) => m.tareas.length),
   );
+  readonly textoCategoria = textoCategoria;
 
   /** Al imprimir queda guardado quién hizo cada tarea, para no repetirla los próximos días. */
   guardarTareasHechas(): void {

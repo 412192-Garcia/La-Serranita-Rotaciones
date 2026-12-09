@@ -28,36 +28,382 @@ h2 {
   color: var(--color-primary);
 }
 
-.vacio {
+/* Una pestaña por cuándo se hacen. */
+.pestanas {
+  display: flex;
+  gap: 6px;
+  border-bottom: 2px solid var(--color-border);
+}
+
+.pestanas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 16px;
+  margin-bottom: -2px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pestanas button.activa {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+.cuantas {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pestanas button.activa .cuantas {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+/* Un bloque por categoría, con su color. */
+.categoria {
+  --cat: #8a8f98;
+  --cat-fondo: #f1f2f4;
+  padding: 0;
+  overflow: hidden;
+  border-left: 6px solid var(--cat);
+}
+
+.cat-entrada {
+  --cat: #2f6fb3;
+  --cat-fondo: #e8f0fa;
+}
+
+.cat-medio {
+  --cat: #2e8a57;
+  --cat-fondo: #e6f4ec;
+}
+
+.cat-fondo {
+  --cat: #c2701c;
+  --cat-fondo: #fbefe2;
+}
+
+.cat-sopladora {
+  --cat: #6b4fb3;
+  --cat-fondo: #efeafa;
+}
+
+.cat-plancha {
+  --cat: #8a5a3c;
+  --cat-fondo: #f5ece6;
+}
+
+.cabeza-categoria {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  background: var(--cat-fondo);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cabeza-categoria h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  color: var(--cat);
+}
+
+.btn-agregar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--cat) 40%, white);
+  border-radius: var(--radius-sm);
+  background: var(--color-card-bg);
+  color: var(--cat);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-agregar:hover {
+  border-color: var(--cat);
+}
+
+.btn-agregar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sin-tareas {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 0.88rem;
   color: var(--color-text-muted);
 }
 
+/* Agregar una tarea en el bloque. */
 .nueva {
   display: flex;
-  align-items: flex-end;
   flex-wrap: wrap;
-  gap: 12px 18px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.campo-grupo {
+.nueva input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.nueva .error-campo {
+  flex-basis: 100%;
+}
+
+/* Cada tarea: un renglón que se abre para editarla. */
+.tarea {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tarea:last-child {
+  border-bottom: none;
+}
+
+.resumen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.resumen:hover {
+  background: var(--color-bg-soft);
+}
+
+.titulo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.nombre {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.datos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.marca {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.marca.alta {
+  background: #fde8e6;
+  color: #9b2c1f;
+}
+
+.marca.baja {
+  background: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.marca.puesto {
+  background: #1f2937;
+  color: #fff;
+}
+
+.marca.saber {
+  background: #e8f0fa;
+  color: #2f6fb3;
+}
+
+.flecha {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-muted);
+  transition: transform 0.15s;
+}
+
+.tarea.abierta .flecha {
+  transform: rotate(180deg);
+}
+
+.tarea.abierta .resumen {
+  background: var(--cat-fondo);
+}
+
+/* El editor de la tarea abierta. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 16px;
+  background: var(--color-bg-soft);
+  border-top: 1px solid var(--color-border);
+}
+
+.ajuste {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor input[type='text'] {
+  width: 100%;
+}
+
+.subtareas {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
 }
 
-.campo-grupo.nombre {
+.subtareas li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.num {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--cat);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.subtareas textarea {
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-card-bg);
+  font: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
 }
 
-.cantidad {
-  width: 70px;
+.subtareas textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.acciones {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.sin-subtareas {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.sumar-subtarea {
+  display: flex;
+  gap: 8px;
+}
+
+.sumar-subtarea input {
+  flex: 1;
+}
+
+.ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+/* Prioridad en tres botones. */
+.segmentos {
+  display: inline-flex;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-card-bg);
+}
+
+.segmentos button {
+  min-width: 64px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: none;
+  border-right: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmentos button:last-child {
+  border-right: none;
+}
+
+.segmentos button.activa {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  font-weight: 800;
+}
+
+.segmentos button.p1.activa {
+  background: #fde8e6;
+  color: #9b2c1f;
+}
+
+.segmentos button.p3.activa {
+  background: var(--color-border);
+  color: var(--color-text-secondary);
 }
 
 .pide-saber {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -65,44 +411,29 @@ h2 {
   min-height: 38px;
 }
 
-.lista {
-  padding: 4px 0;
-}
-
-.fila {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.fila:last-child {
-  border-bottom: none;
-}
-
-/* Se ve como texto; al tocarlo, como campo. */
-.panel .nombre-fila {
-  flex: 1;
-  min-width: 180px;
-  border-color: transparent;
-  background: transparent;
-  font-weight: 700;
-}
-
-.panel .nombre-fila:hover,
-.panel .nombre-fila:focus {
-  border-color: var(--color-border);
-  background: var(--color-card-bg);
-}
-
-.personas {
+.borrar {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-danger);
   font-size: 0.88rem;
-  color: var(--color-text-secondary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.borrar:hover {
+  background: color-mix(in srgb, var(--color-danger) 10%, white);
+}
+
+.borrar svg {
+  width: 17px;
+  height: 17px;
 }
 
 .btn-icono {
@@ -116,6 +447,15 @@ h2 {
   background: none;
   color: var(--color-text-secondary);
   cursor: pointer;
+}
+
+.btn-icono:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.btn-icono:hover:not(:disabled) {
+  background: var(--color-border);
 }
 
 .btn-icono svg {
@@ -134,122 +474,50 @@ h2 {
     height: 44px;
   }
 
-  .pide-saber {
+  .btn-agregar,
+  .segmentos button,
+  .pide-saber,
+  .borrar {
     min-height: 44px;
   }
 }
 
-/* Secciones por cuándo se hacen, y grupos dentro. */
-.titulo-seccion {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
-
-.titulo-seccion h3 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: 1.02rem;
-}
-
-.grupo-titulo {
-  margin-top: 8px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.grupo {
-  width: 140px;
-}
-
-select.prioridad {
-  width: auto;
-  font-weight: 700;
-}
-
-select.prioridad.p1 {
-  color: #9b2c1f;
-}
-
-select.prioridad.p3 {
-  color: var(--color-text-muted);
-}
-
-.fila.baja .nombre-fila {
-  color: var(--color-text-secondary);
-}
-
-/* Cada tarea en dos renglones: el nombre (y borrar) arriba, lo demás abajo. */
-.lista .fila {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.lista .fila .nombre-fila {
-  min-width: 0;
-}
-
-.datos-fila {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  padding-left: 10px;
-}
-
-.datos-fila select:not(.prioridad) {
-  width: auto;
-}
-
-.titulo-seccion,
-.grupo-titulo {
-  padding: 10px 16px 0;
-}
-
 @media (max-width: 600px) {
-  .nueva {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+  .pestanas button {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 6px;
+    font-size: 0.85rem;
   }
 
-  .nueva .nombre,
-  .nueva .btn-primario,
-  .nueva .error-campo {
-    grid-column: 1 / -1;
+  .subtareas li {
+    flex-wrap: wrap;
   }
 
-  .nueva .campo-grupo,
-  .nueva .campo-grupo input,
-  .nueva .campo-grupo select {
+  .subtareas textarea {
+    flex-basis: calc(100% - 34px);
+    font-size: 16px;
+  }
+
+  .acciones {
+    margin-left: 34px;
+  }
+
+  .segmentos {
     width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
   }
 
-  .datos-fila {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 8px;
-    padding-left: 0;
+  .segmentos button {
+    flex: 1;
   }
 
-  .datos-fila select,
-  .datos-fila .grupo {
-    width: 100% !important;
-    min-width: 0;
-    box-sizing: border-box;
+  .ajuste,
+  .ajustes .ajuste select {
+    width: 100%;
   }
 
-  .datos-fila select[aria-label='Cuándo'] {
-    grid-column: 1 / -1;
+  .nueva .btn-primario,
+  .nueva .btn-secundario {
+    flex: 1;
   }
 }

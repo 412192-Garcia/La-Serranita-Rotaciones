@@ -1,120 +1,179 @@
-<datalist id="grupos-tareas">
-  @for (g of grupos(); track g) {
-    <option [value]="g"></option>
-  }
-</datalist>
-
 <div class="barra">
   <h2>Tareas</h2>
 </div>
 <p class="ayuda">
-  Se reparten todos los días. Las que piden saber las hacen sólo los que las tienen marcadas en su ficha. Si no alcanza la gente, las de
-  prioridad baja quedan sin hacer.
+  Se reparten todos los días. Tocá una tarea para ver y cambiar sus subtareas: si la hacen dos o más, se las reparten en
+  orden.
 </p>
 
-<section class="panel nueva">
-  <div class="campo-grupo nombre">
-    <label class="etiqueta" for="nombre-tarea">Nueva tarea</label>
-    <input
-      id="nombre-tarea"
-      type="text"
-      maxlength="60"
-      placeholder="Pasar la sopladora"
-      [value]="nueva().nombre"
-      [class.con-error]="errorNueva()"
-      (input)="cambiarNueva({ nombre: valor($event) })"
-      (keydown.enter)="agregar()"
-    />
-  </div>
-  <div class="campo-grupo">
-    <label class="etiqueta" for="momento-tarea">Cuándo</label>
-    <select id="momento-tarea" (change)="cambiarNueva({ momento: $any(valor($event)) })">
-      @for (m of momentos; track m.valor) {
-        <option [value]="m.valor" [selected]="nueva().momento === m.valor">{{ m.texto }}</option>
-      }
-    </select>
-  </div>
-  <div class="campo-grupo">
-    <label class="etiqueta" for="grupo-tarea">Grupo</label>
-    <input id="grupo-tarea" type="text" maxlength="40" list="grupos-tareas" placeholder="Limpieza" class="grupo" [value]="nueva().grupo ?? ''" (input)="cambiarNueva({ grupo: valor($event) || null })" />
-  </div>
-  <div class="campo-grupo">
-    <label class="etiqueta" for="prioridad-tarea">Prioridad</label>
-    <select id="prioridad-tarea" (change)="cambiarNueva({ prioridad: +valor($event) })">
-      @for (p of prioridades; track p.valor) {
-        <option [value]="p.valor" [selected]="nueva().prioridad === p.valor">{{ p.texto }}</option>
-      }
-    </select>
-  </div>
-  <div class="campo-grupo">
-    <label class="etiqueta" for="cantidad-tarea">Personas</label>
-    <input id="cantidad-tarea" type="number" min="1" max="20" class="cantidad" [value]="nueva().cantidad" (input)="cambiarNueva({ cantidad: +valor($event) })" />
-  </div>
-  <label class="pide-saber">
-    <input type="checkbox" [checked]="nueva().requiereSaber" (change)="cambiarNueva({ requiereSaber: !nueva().requiereSaber })" />
-    Pide saber
-  </label>
-  <button type="button" class="btn-primario" [disabled]="agregando()" (click)="agregar()">
-    <svg lucidePlus [strokeWidth]="2.5"></svg> Agregar
-  </button>
-  @if (errorNueva()) {
-    <span class="error-campo">{{ errorNueva() }}</span>
+<nav class="pestanas" role="tablist">
+  @for (p of pestanas(); track p.valor) {
+    <button type="button" role="tab" [attr.aria-selected]="pestana() === p.valor" [class.activa]="pestana() === p.valor" (click)="elegirPestana(p.valor)">
+      {{ p.titulo }} <span class="cuantas">{{ p.cuantas }}</span>
+    </button>
   }
-</section>
+</nav>
+<p class="ayuda">{{ ayudaActual() }}</p>
 
 @if (cargando()) {
   <section class="panel centrado"><svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg></section>
-} @else if (tareas().length === 0) {
-  <section class="panel vacio">Todavía no hay tareas.</section>
 } @else {
-  @for (s of secciones(); track s.valor) {
-    <section class="panel lista">
-      <div class="titulo-seccion">
-        <h3>{{ s.texto }}</h3>
-        <span class="ayuda">{{ s.ayuda }}</span>
-      </div>
-      @for (g of s.grupos; track g.nombre) {
-        @if (s.grupos.length > 1 || g.nombre) {
-          <span class="grupo-titulo">{{ g.nombre || 'Sin grupo' }}</span>
-        }
-        @for (t of g.tareas; track t.id) {
-          <div class="fila" [class.baja]="t.prioridad === 3">
-            <input type="text" class="nombre-fila" maxlength="60" aria-label="Nombre" [value]="t.nombre" (change)="cambiar(t, { nombre: valor($event) })" />
-            <button type="button" class="btn-icono peligro borrar" title="Borrar" aria-label="Borrar" (click)="eliminar(t)">
-              <svg lucideTrash [strokeWidth]="2.25"></svg>
-            </button>
-            <div class="datos-fila">
-            <select class="prioridad" aria-label="Prioridad" [class]="'prioridad p' + t.prioridad" (change)="cambiar(t, { prioridad: +valor($event) })">
-              @for (p of prioridades; track p.valor) {
-                <option [value]="p.valor" [selected]="t.prioridad === p.valor">{{ p.texto }}</option>
-              }
-            </select>
-            <input
-              type="text"
-              class="grupo"
-              maxlength="40"
-              list="grupos-tareas"
-              placeholder="Grupo"
-              aria-label="Grupo"
-              [value]="t.grupo ?? ''"
-              (change)="cambiar(t, { grupo: valor($event) || null })"
-            />
-            <select aria-label="Cuándo" (change)="cambiar(t, { momento: $any(valor($event)) })">
-              @for (m of momentos; track m.valor) {
-                <option [value]="m.valor" [selected]="t.momento === m.valor">{{ m.texto }}</option>
-              }
-            </select>
-            <label class="personas">
-              <input type="number" min="1" max="20" class="cantidad" aria-label="Personas" [value]="t.cantidad" (change)="cambiar(t, { cantidad: +valor($event) })" />
-              {{ t.cantidad === 1 ? 'persona' : 'personas' }}
-            </label>
-            <label class="pide-saber">
-              <input type="checkbox" [checked]="t.requiereSaber" (change)="cambiar(t, { requiereSaber: !t.requiereSaber })" />
-              Pide saber
-            </label>
+  @for (g of bloques(); track g.nombre) {
+    <section [class]="'panel categoria ' + g.clase">
+      <header class="cabeza-categoria">
+        <h3>{{ g.texto }}</h3>
+        <span class="cuantas">{{ g.tareas.length === 1 ? '1 tarea' : g.tareas.length + ' tareas' }}</span>
+        <button type="button" class="btn-agregar" (click)="empezarNueva(g.nombre)">
+          <svg lucidePlus [strokeWidth]="2.5"></svg> Agregar
+        </button>
+      </header>
+
+      @if (agregandoEn() === g.nombre) {
+        <div class="nueva">
+          <input
+            type="text"
+            maxlength="60"
+            aria-label="Nombre de la tarea nueva"
+            [placeholder]="pestana() === 'CIERRE' ? 'Cerrar Minigolf' : pestana() === 'PESADA' ? 'Sopladora' : 'Abrir Minigolf'"
+            [value]="nombreNueva()"
+            [class.con-error]="errorNueva()"
+            (input)="nombreNueva.set(valor($event)); errorNueva.set('')"
+            (keydown.enter)="agregar()"
+            (keydown.escape)="cancelarNueva()"
+          />
+          <button type="button" class="btn-primario" [disabled]="guardandoNueva()" (click)="agregar()">Agregar</button>
+          <button type="button" class="btn-secundario" (click)="cancelarNueva()">Cancelar</button>
+          @if (errorNueva()) {
+            <span class="error-campo">{{ errorNueva() }}</span>
+          }
+        </div>
+      }
+
+      @if (g.tareas.length === 0 && agregandoEn() !== g.nombre) {
+        <p class="sin-tareas">Sin tareas.</p>
+      }
+
+      @for (t of g.tareas; track t.id) {
+        <div class="tarea" [class.abierta]="abierta() === t.id">
+          <button type="button" class="resumen" [attr.aria-expanded]="abierta() === t.id" (click)="abrir(t)">
+            <span class="titulo">
+              <span class="nombre">{{ t.nombre }}</span>
+              <span class="datos">
+                @if (t.puesto) {
+                  <span class="marca puesto">{{ t.puesto }}</span>
+                }
+                <span>{{ t.subtareas.length === 0 ? 'Sin subtareas' : t.subtareas.length === 1 ? '1 subtarea' : t.subtareas.length + ' subtareas' }}</span>
+                @if (t.prioridad === 1) {
+                  <span class="marca alta">Prioridad alta</span>
+                }
+                @if (t.prioridad === 3) {
+                  <span class="marca baja">Prioridad baja</span>
+                }
+                @if (!t.requiereSaber) {
+                  <span class="marca saber">La hace cualquiera</span>
+                }
+              </span>
+            </span>
+            <svg lucideChevronDown class="flecha" [strokeWidth]="2.5"></svg>
+          </button>
+
+          @if (abierta() === t.id) {
+            <div class="editor">
+              <div class="ajuste">
+                <label class="etiqueta" [attr.for]="'nombre-' + t.id">Nombre</label>
+                <input [id]="'nombre-' + t.id" type="text" maxlength="60" [value]="t.nombre" (change)="cambiar(t, { nombre: valor($event) })" />
+              </div>
+
+              <div class="ajuste">
+                <span class="etiqueta">Subtareas</span>
+                @if (t.subtareas.length) {
+                  <ol class="subtareas">
+                    @for (s of t.subtareas; track $index; let i = $index, primera = $first, ultima = $last) {
+                      <li>
+                        <span class="num">{{ i + 1 }}</span>
+                        <textarea rows="2" maxlength="400" [attr.aria-label]="'Subtarea ' + (i + 1)" [value]="s" (change)="cambiarSubtarea(t, i, valor($event))"></textarea>
+                        <span class="acciones">
+                          <button type="button" class="btn-icono" title="Subir" aria-label="Subir" [disabled]="primera" (click)="moverSubtarea(t, i, -1)">
+                            <svg lucideChevronUp [strokeWidth]="2.5"></svg>
+                          </button>
+                          <button type="button" class="btn-icono" title="Bajar" aria-label="Bajar" [disabled]="ultima" (click)="moverSubtarea(t, i, 1)">
+                            <svg lucideChevronDown [strokeWidth]="2.5"></svg>
+                          </button>
+                          <button type="button" class="btn-icono peligro" title="Quitar" aria-label="Quitar" (click)="quitarSubtarea(t, i)">
+                            <svg lucideX [strokeWidth]="2.5"></svg>
+                          </button>
+                        </span>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="sin-subtareas">Todavía no tiene. Si la hacen dos o más, se reparten las subtareas.</p>
+                }
+                <div class="sumar-subtarea">
+                  <input #campo type="text" maxlength="400" placeholder="Nueva subtarea" aria-label="Nueva subtarea" (keydown.enter)="agregarSubtarea(t, campo)" />
+                  <button type="button" class="btn-secundario" (click)="agregarSubtarea(t, campo)">
+                    <svg lucidePlus [strokeWidth]="2.5"></svg> Sumar
+                  </button>
+                </div>
+              </div>
+
+              <div class="ajustes">
+                <div class="ajuste">
+                  <span class="etiqueta">Prioridad</span>
+                  <div class="segmentos" role="group" aria-label="Prioridad">
+                    @for (p of prioridades; track p.valor) {
+                      <button
+                        type="button"
+                        [class]="'p' + p.valor"
+                        [class.activa]="t.prioridad === p.valor"
+                        [attr.aria-pressed]="t.prioridad === p.valor"
+                        (click)="cambiar(t, { prioridad: p.valor })"
+                      >
+                        {{ p.texto }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="ajuste">
+                  <label class="etiqueta" [attr.for]="'puesto-' + t.id">Puesto</label>
+                  <select [id]="'puesto-' + t.id" [disabled]="esPesada(t.grupo)" (change)="cambiar(t, { puesto: valor($event) || null })">
+                    <option value="" [selected]="!t.puesto">Ninguno (se reparte)</option>
+                    @for (p of puestos(); track p) {
+                      <option [value]="p" [selected]="t.puesto === p">{{ p }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="ajuste">
+                  <label class="etiqueta" [attr.for]="'categoria-' + t.id">Categoría</label>
+                  <select [id]="'categoria-' + t.id" (change)="cambiar(t, { grupo: valor($event) || null })">
+                    <option value="" [selected]="!t.grupo">Sin categoría</option>
+                    @for (c of categorias; track c.valor) {
+                      <option [value]="c.valor" [selected]="t.grupo === c.valor">{{ c.texto }}</option>
+                    }
+                  </select>
+                </div>
+                @if (!esPesada(t.grupo)) {
+                  <div class="ajuste">
+                    <label class="etiqueta" [attr.for]="'momento-' + t.id">Cuándo</label>
+                    <select [id]="'momento-' + t.id" (change)="cambiar(t, { momento: $any(valor($event)) })">
+                      @for (m of momentos; track m.valor) {
+                        <option [value]="m.valor" [selected]="t.momento === m.valor">{{ m.texto }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+              </div>
+              <label class="pide-saber">
+                <input type="checkbox" [checked]="!t.requiereSaber" (change)="cambiar(t, { requiereSaber: !t.requiereSaber })" />
+                La hace cualquiera (si no, sólo los que la tienen marcada en su ficha)
+              </label>
+
+              <button type="button" class="borrar" (click)="eliminar(t)">
+                <svg lucideTrash [strokeWidth]="2.25"></svg> Borrar tarea
+              </button>
             </div>
-          </div>
-        }
+          }
+        </div>
       }
     </section>
   }

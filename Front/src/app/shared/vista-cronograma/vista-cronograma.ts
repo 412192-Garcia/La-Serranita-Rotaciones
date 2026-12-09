@@ -2,14 +2,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { clavePuesto } from '../../models/empleado';
 import { PuestoService } from '../../services/puesto.service';
-import { LucideChevronLeft, LucideChevronRight, LucideIdCard, LucidePrinter, LucideRoute, LucideTable } from '@lucide/angular';
+import { LucideChevronLeft, LucideChevronRight, LucideIdCard, LucideListChecks, LucidePrinter, LucideRoute, LucideTable } from '@lucide/angular';
 import { Cronograma, rolesDeCelda, Tarjeta } from '../../models/cronograma';
 import { TarjetaEmpleado } from '../tarjeta/tarjeta';
-import { LineaTarea } from '../../models/tarea';
+import { LineaTarea, TareaResumida } from '../../models/tarea';
 import { estiloSuave } from '../colores';
 import { armarPlanilla, armarRecorridos, numerosDe, Recorrido } from './planilla';
 
-type Vista = 'tarjetas' | 'planilla' | 'recorridos';
+type Vista = 'tarjetas' | 'planilla' | 'recorridos' | 'tareas';
 
 /** La tarjeta de alguien en entrenamiento: se arma con la de quien acompaña. */
 export interface TarjetaAcompanante {
@@ -33,7 +33,7 @@ interface Item {
 /** Tarjetas de los empleados y planilla de un cronograma, con impresión. */
 @Component({
   selector: 'app-vista-cronograma',
-  imports: [NgTemplateOutlet, TarjetaEmpleado, LucideChevronLeft, LucideChevronRight, LucideIdCard, LucidePrinter, LucideRoute, LucideTable],
+  imports: [NgTemplateOutlet, TarjetaEmpleado, LucideChevronLeft, LucideChevronRight, LucideIdCard, LucideListChecks, LucidePrinter, LucideRoute, LucideTable],
   templateUrl: './vista-cronograma.html',
   styleUrl: './vista-cronograma.css',
 })
@@ -45,6 +45,8 @@ export class VistaCronograma {
   acompanantes = input<TarjetaAcompanante[]>([]);
   /** Número → sus tareas del día (antes de abrir, pesadas, al cierre). */
   tareas = input<Map<number, LineaTarea[]>>(new Map());
+  /** Todas las tareas del día por momento, para la pestaña Tareas (si está vacío, no se muestra). */
+  resumenTareas = input<{ valor: string; texto: string; tareas: TareaResumida[] }[]>([]);
   /** Puesto → horarios (posiciones) en que quedó sin nadie y hay que pedir un refuerzo. */
   refuerzos = input<Map<string, Set<number>>>(new Map());
   /** Se abrió la impresión (para guardar lo que se hizo hoy). */
@@ -169,6 +171,10 @@ export class VistaCronograma {
           ),
         error: () => {},
       });
+    // Si se va la pestaña Tareas (no hay tareas), se vuelve a las tarjetas.
+    effect(() => {
+      if (this.vista() === 'tareas' && !this.resumenTareas().length) this.vista.set('tarjetas');
+    });
     effect(() => {
       this.cronograma();
       this.seleccionada.set(0);

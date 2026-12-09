@@ -123,6 +123,49 @@ class RespetoReglasTest {
     }
 
     @Test
+    void laSopladoraRotaYElQueLeTocaQuedaEnComodinAlAbrir() {
+        // Lautaro (1) está en Comodín hasta que abre la Tirolesa y ya hizo la Sopladora; Nancy (2) no, y Rodrigo (3) es
+        // el cajero (fijo: no se mueve aunque tampoco la hizo).
+        List<PuestoDto> puestos = List.of(fila("Cajero", "3", "3", "3"), fila("Minigolf", "2", "", "1"), fila("Canilla", "", "2", "2"),
+                fila("Tirolesa", "", "", "1"), fila(Nombres.LIBRE, "1", "1", ""));
+        var regla = new RespetoReglas.Regla(puestos, List.of(), Map.of("cajero", 1), Map.of(), Map.of(), List.of(), Set.of());
+        Map<Long, Integer> costo = Map.of(1L, 101, 2L, 0, 3L, 0);
+        var gente = Map.of(1, q(1, "minigolf", "canilla", "tirolesa"), 2, q(2, "minigolf", "canilla"), 3, q(3, "cajero"));
+        var r = RespetoReglas.sopladoraEnComodin(puestos, 1, costo, regla, gente);
+        assertThat(celdas(r, Nombres.LIBRE)).containsExactly("2", "2", "");
+        assertThat(celdas(r, "Minigolf")).containsExactly("1", "", "1");
+        assertThat(celdas(r, "Canilla")).containsExactly("", "1", "2");
+        assertThat(celdas(r, "Cajero")).containsExactly("3", "3", "3");
+
+        // Si Lautaro no sabe lo de Nancy, queda como estaba.
+        var noSabe = Map.of(1, q(1, "tirolesa"), 2, q(2, "minigolf", "canilla"), 3, q(3, "cajero"));
+        assertThat(RespetoReglas.sopladoraEnComodin(puestos, 1, costo, regla, noSabe)).isEqualTo(puestos);
+        // Si nadie la hizo, quedan los que ya estaban en Comodín.
+        assertThat(RespetoReglas.sopladoraEnComodin(puestos, 1, Map.of(1L, 0, 2L, 0, 3L, 0), regla, gente)).isEqualTo(puestos);
+    }
+
+    @Test
+    void elFijoLoHaceSiempreLaMisma() {
+        // Evelyn (1) está casi todo el día en Baños; a las 11 lo hace Nancy (2) y Evelyn está en Comodín.
+        List<PuestoDto> puestos = List.of(fila("Baños", "2", "1", "1"), fila("Minigolf", "3", "2", "2"), fila(Nombres.LIBRE, "1", "", ""));
+        var regla = new RespetoReglas.Regla(puestos, List.of(), Map.of("banos", 1), Map.of(), Map.of(), List.of(), Set.of());
+        var r = RespetoReglas.fijosEstables(puestos, regla, Map.of(1, q(1, Set.of("banos"), "banos"), 2, q(2, Set.of("banos"), "banos", "minigolf"),
+                3, q(3, "minigolf")));
+        assertThat(celdas(r, "Baños")).containsExactly("1", "1", "1");
+        assertThat(celdas(r, Nombres.LIBRE).get(0)).isEqualTo("2");
+    }
+
+    @Test
+    void elQueAlmuerzaEnUnHorarioBloqueadoPasaAOtro() {
+        List<PuestoDto> pedido = List.of(fila("Baños", "1", "1"));
+        List<PuestoDto> roto = List.of(fila("Baños", "", "1"), fila(Nombres.LIBRE, "2", ""), fila("Descanso", "1", "2"));
+        var r = RespetoReglas.conAlmuerzos(roto, regla(pedido, List.of(), Map.of()), Map.of(1, q(1, "banos"), 2, q(2, "banos")), PESOS,
+                new RespetoReglas.Almuerzo(List.of(0, 1), (n, k) -> !(n == 1 && k == 0)));
+        assertThat(PlanRotacion.empleados(celdas(r, "Descanso").get(0))).doesNotContain(1);
+        assertThat(PlanRotacion.empleados(celdas(r, "Descanso").get(1))).contains(1);
+    }
+
+    @Test
     void siNoAlcanzaCierraLoMenosImportante() {
         List<PuestoDto> pedido = List.of(fila("Entrada", "1"), fila("Pecera", "2"));
         List<PuestoDto> roto = List.of(fila("Entrada", "2"), fila("Pecera", "1"));

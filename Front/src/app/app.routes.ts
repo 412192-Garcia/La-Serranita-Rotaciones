@@ -27,6 +27,11 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'empleados' },
           { path: 'empleados', loadComponent: () => import('./empleados/lista/lista-empleados').then((m) => m.ListaEmpleados) },
           { path: 'empleados/nuevo', loadComponent: editorEmpleado },
+          {
+            path: 'empleados/rapida',
+            loadComponent: () => import('./empleados/rapida/edicion-rapida').then((m) => m.EdicionRapida),
+            canDeactivate: [(c: { puedeSalir: () => Promise<boolean> }) => c.puedeSalir()],
+          },
           { path: 'empleados/:id', loadComponent: editorEmpleado },
           { path: 'puestos', loadComponent: () => import('./puestos/puestos').then((m) => m.Puestos) },
           { path: 'tareas', loadComponent: () => import('./empleados/tareas/tareas').then((m) => m.Tareas) },

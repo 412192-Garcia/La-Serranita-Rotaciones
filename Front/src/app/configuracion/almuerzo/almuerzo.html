@@ -7,24 +7,24 @@
   <section class="panel centrado"><svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg></section>
 } @else {
   <section class="panel bloque">
-    <h3><svg lucideUtensils [strokeWidth]="2.25"></svg> Cantina</h3>
-    <div class="opciones">
-      <button type="button" class="chip" [class.activa]="cantinaAbierta()" (click)="cantinaAbierta.set(true)">Abierta</button>
-      <button type="button" class="chip" [class.activa]="!cantinaAbierta()" (click)="cantinaAbierta.set(false)">Cerrada</button>
-    </div>
-    <p class="ayuda">
-      @if (cantinaAbierta()) {
-        Todos almuerzan en su turno.
-      } @else {
-        Los que no trajeron comida almuerzan en el último turno (se avisa al generar).
-      }
-    </p>
+    <h3>Turnos</h3>
+    <p class="ayuda">Tocá las medias horas en que se almuerza. Pueden no ser seguidas (de 12 a 12:30 y de 13:30 a 14).</p>
+    <app-turnos-almuerzo [turnos]="turnos()" (cambio)="turnos.set($event)" />
   </section>
 
   <section class="panel bloque">
-    <h3>Puestos que no almuerzan en un horario</h3>
-    <p class="ayuda">Comen más tarde y mientras tanto siguen en su puesto (por ejemplo Baños y Cajero, de 12 a 13).</p>
-    <app-bloqueos-almuerzo [bloqueos]="bloqueos()" [puestos]="puestos()" (cambio)="bloqueos.set($event)" />
+    <h3><svg lucideUtensils [strokeWidth]="2.25"></svg> Cantina</h3>
+    <p class="ayuda">Tocá los turnos en que abre. Los que no trajeron comida almuerzan cuando está abierta (se avisa al generar).</p>
+    <app-cantina-turnos [almuerzo]="almuerzo()" (cambio)="cantina.set($event)" />
+  </section>
+
+  <section class="panel bloque">
+    <h3>Almuerzo de algunos puestos</h3>
+    <p class="ayuda">
+      En qué turnos no almuerzan, o en cuáles sólo almuerzan. Por ejemplo, Baños y Cajero sólo a las 13:30: comen más tarde y mientras
+      tanto cubren su puesto.
+    </p>
+    <app-bloqueos-almuerzo [bloqueos]="bloqueos()" [puestos]="puestos()" [turnos]="turnos()" (cambio)="bloqueos.set($event)" />
   </section>
 
   <div class="pie">

@@ -43,6 +43,14 @@
   font-weight: 700;
 }
 
+/* Su parte de una tarea compartida. */
+.partes {
+  margin: 3px 0 0;
+  padding-left: 16px;
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
 .renglon {
   display: grid;
   grid-template-columns: 52px 1fr;

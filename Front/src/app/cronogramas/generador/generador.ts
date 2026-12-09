@@ -24,10 +24,12 @@ import { PuestoService } from '../../services/puesto.service';
 import { DiaParaGenerar, DiaService } from '../../services/dia.service';
 import { TareaService } from '../../services/tarea.service';
 import { ReglaApertura, puestosDeReglasConHora, reglaPara, ruedaDe } from '../../models/regla';
-import { Almuerzo, textoBloqueo } from '../../models/almuerzo';
-import { LineaTarea, comodinesAlAbrir, lineasDeTareas } from '../../models/tarea';
+import { Almuerzo, TURNOS_DE_SIEMPRE, cantinaCerradaEn, textoBloqueo, textoTurnos, turnosDe } from '../../models/almuerzo';
+import { CantinaTurnos } from '../../shared/cantina-turnos/cantina-turnos';
+import { LineaTarea, TareaResumida, comodinesAlAbrir, lineasDeTareas, quienesEnPuestos, resumenTareas } from '../../models/tarea';
 import { AlmuerzoService } from '../../services/almuerzo.service';
 import { BloqueosAlmuerzo } from '../../shared/bloqueos-almuerzo/bloqueos-almuerzo';
+import { TurnosAlmuerzo } from '../../shared/turnos-almuerzo/turnos-almuerzo';
 import { ReglaService } from '../../services/regla.service';
 import { textoAfluencia } from '../../models/cronograma';
 import { hoyLocal } from '../../shared/fecha';
@@ -84,6 +86,8 @@ function esTirolesa(puesto: string): boolean {
     NgTemplateOutlet,
     VistaCronograma,
     BloqueosAlmuerzo,
+    CantinaTurnos,
+    TurnosAlmuerzo,
     LucideArrowLeft,
     LucideChevronDown,
     LucideChevronUp,
@@ -128,6 +132,8 @@ export class Generador implements OnInit {
   private tareasApi = inject(TareaService);
   /** Número → sus tareas del día (antes de abrir, pesadas, al cierre), si se generó con los que vinieron. */
   tareas = signal<Map<number, LineaTarea[]>>(new Map());
+  /** Todas las tareas del día juntas, para la pestaña Tareas. */
+  tareasJuntas = signal<{ valor: string; texto: string; tareas: TareaResumida[] }[]>([]);
   /** Las reglas de puestos abiertos (Configuración). */
   reglas = signal<ReglaApertura[]>([]);
   /** La regla con la que se armaron los fijos y la rueda, y para cuántos empleados generales se buscó. */
@@ -141,6 +147,10 @@ export class Generador implements OnInit {
   /** El almuerzo de hoy: lo de Configuración, que se puede cambiar sólo por hoy. */
   almuerzo = signal<Almuerzo>({ cantinaAbierta: true, bloqueos: [] });
   readonly textoBloqueo = textoBloqueo;
+  readonly textoTurnos = textoTurnos;
+  /** Los turnos de almuerzo de hoy y en cuáles está cerrada la cantina. */
+  turnosAlmuerzo = computed(() => (this.almuerzo().turnos?.length ? this.almuerzo().turnos! : TURNOS_DE_SIEMPRE));
+  cantinaCerrada = computed(() => this.turnosAlmuerzo().filter((h) => cantinaCerradaEn(this.almuerzo(), h)));
   /** Los nombres de todos los puestos (para elegir en los horarios sin almuerzo). */
   nombresCatalogo = computed(() => this.catalogo().map((p) => p.nombre));
   /** Cuántos de los que vinieron no trajeron comida. */
@@ -300,6 +310,9 @@ export class Generador implements OnInit {
         this.catalogo.set(catalogo);
         this.reglas.set(reglas);
         this.pedido.set(this.propuesta(dia ? this.pedidoDelDia(dia) : structuredClone(VACIO)));
+        // Con turnos elegidos, la franja va del primero al último (así la Tirolesa abre al terminar el almuerzo).
+        const turnos = almuerzo.turnos ?? [];
+        if (turnos.length) this.pedido.update((p) => ({ ...p, descansoDesde: turnos[0], descansoHasta: turnos[turnos.length - 1] }));
         // Con los que vinieron se genera solo: lo técnico queda en "Ajustes avanzados".
         if (dia) this.generar(false);
       },
@@ -406,10 +419,19 @@ export class Generador implements OnInit {
     this.generar(false);
   }
 
-  /** La cantina o los horarios sin almuerzo, sólo por hoy: se vuelve a generar. */
+  /**
+   * Los turnos de almuerzo de hoy. La franja (desde, hasta) va del primero al último: con ella se sabe cuándo termina
+   * el almuerzo (abre la Tirolesa). Se vuelve a generar.
+   */
+  cambiarTurnos(turnos: string[]): void {
+    this.almuerzo.update((a) => ({ ...a, turnos }));
+    this.cambiarYGenerar({ descansoDesde: turnos[0], descansoHasta: turnos[turnos.length - 1] });
+  }
+
+  /** Los turnos con la cantina cerrada o los horarios sin almuerzo, sólo por hoy: se vuelve a generar. */
   cambiarAlmuerzo(cambio: Partial<Almuerzo>): void {
     this.almuerzo.update((a) => ({ ...a, ...cambio }));
-    if (cambio.bloqueos?.some((b) => !b.puestos.length)) return; // falta elegir el puesto
+    if (cambio.bloqueos?.some((b) => !b.puestos.length || !turnosDe(b).length)) return; // falta elegir el puesto o el turno
     this.generar(false);
   }
 
@@ -743,21 +765,26 @@ export class Generador implements OnInit {
   private repartirTareas(asignacion: { numero: number; empleadoId: number | null }[]): void {
     const dia = this.dia();
     this.tareas.set(new Map());
+    this.tareasJuntas.set([]);
     if (!dia || !asignacion.length) return;
     const nombre = new Map(dia.empleados.map((e) => [e.id!, nombreCorto(e)]));
     const idDe = new Map(asignacion.map((a) => [a.numero, a.empleadoId]));
     const b = this.borrador();
     const comodines = b ? comodinesAlAbrir(b.cronograma, (n) => idDe.get(n)) : [];
     const presentes = dia.paraTareas ?? dia.presentes.map((p) => ({ empleadoId: p.empleadoId, acompananteId: null }));
-    this.tareasApi.repartir(hoyLocal(), presentes, comodines).subscribe({
+    const alAbrir = b ? quienesEnPuestos(b.cronograma, (n) => idDe.get(n), 'abrir') : {};
+    const alCerrar = b ? quienesEnPuestos(b.cronograma, (n) => idDe.get(n), 'cerrar') : {};
+    this.tareasApi.repartir(hoyLocal(), presentes, comodines, alAbrir, alCerrar).subscribe({
       next: (lista) => {
+        const companero = new Map(presentes.filter((p) => p.acompananteId != null).map((p) => [p.empleadoId, p.acompananteId!]));
         const porNumero = new Map<number, LineaTarea[]>();
         for (const a of asignacion) {
           if (a.empleadoId == null) continue;
-          const lineas = lineasDeTareas(lista, a.empleadoId, (x) => nombre.get(x) ?? '');
+          const lineas = lineasDeTareas(lista, a.empleadoId, (x) => nombre.get(x) ?? '', (x) => companero.get(x));
           if (lineas.length) porNumero.set(a.numero, lineas);
         }
         this.tareas.set(porNumero);
+        this.tareasJuntas.set(resumenTareas(lista, (x) => nombre.get(x) ?? '', (x) => companero.get(x)));
       },
       error: () => this.tareas.set(new Map()),
     });

@@ -829,10 +829,12 @@ final class MejoraReparto {
     }
 
     /**
-     * Con la cantina cerrada, los que no trajeron comida (sinComida: sus números) almuerzan en el último turno: si a
-     * esa hora están en Comodín o en un puesto donde queda otro, almuerzan ahí y en su turno de antes pasan a Comodín.
+     * Los que no trajeron comida (sinComida: número → quién es) almuerzan en un turno con la cantina abierta (si está
+     * cerrada en todos, en el último): si a esa hora están en Comodín o en un puesto donde queda otro, almuerzan ahí y
+     * en su turno de antes pasan a Comodín. horarios: las horas de cada columna ("12:00").
      */
-    static List<PuestoDto> comerAlFinal(List<PuestoDto> puestos, Set<Integer> sinComida) {
+    static List<PuestoDto> comerConCantina(List<PuestoDto> puestos, List<String> horarios,
+                                           Map<Integer, AsignadorService.Presente> sinComida) {
         int descanso = -1, comodin = -1;
         for (int f = 0; f < puestos.size(); f++) {
             if (Nombres.esDescanso(puestos.get(f).nombre())) descanso = f;
@@ -845,22 +847,32 @@ final class MejoraReparto {
             for (String c : p.celdas()) celdas.add(new LinkedHashSet<>(PlanRotacion.esCerrado(c) ? List.of() : PlanRotacion.empleados(c)));
             filas.add(celdas);
         }
-        int ultimo = -1;
-        for (int k = 0; k < filas.get(descanso).size(); k++) if (!filas.get(descanso).get(k).isEmpty()) ultimo = k;
-        if (ultimo < 0) return puestos;
+        // Los turnos de almuerzo: donde alguien descansa.
+        List<Integer> turnos = new ArrayList<>();
+        for (int k = 0; k < filas.get(descanso).size(); k++) if (!filas.get(descanso).get(k).isEmpty()) turnos.add(k);
+        if (turnos.isEmpty()) return puestos;
+        List<String> horas = turnos.stream().map(horarios::get).toList();
         boolean cambio = false;
-        for (int n : sinComida) {
+        for (Map.Entry<Integer, AsignadorService.Presente> e : new TreeMap<>(sinComida).entrySet()) {
+            int n = e.getKey();
+            Set<String> puede = e.getValue().puedeComerEn(horas);
             int antes = -1;
             for (int k = 0; k < filas.get(descanso).size(); k++) if (filas.get(descanso).get(k).contains(n)) antes = k;
-            if (antes < 0 || antes == ultimo) continue;
-            int donde = -1;
-            for (int f = 0; f < puestos.size(); f++) if (f != descanso && filas.get(f).get(ultimo).contains(n)) donde = f;
-            if (donde < 0 || (donde != comodin && filas.get(donde).get(ultimo).size() < 2) || !enUnaSolaFila(filas, n, ultimo)) continue;
-            filas.get(donde).get(ultimo).remove(n);
-            filas.get(descanso).get(ultimo).add(n);
-            filas.get(descanso).get(antes).remove(n);
-            filas.get(comodin).get(antes).add(n);
-            cambio = true;
+            if (antes < 0 || puede.contains(horarios.get(antes))) continue;
+            // El más tarde que se pueda: si la cantina cierra en todos, es el último.
+            for (int i = turnos.size() - 1; i >= 0; i--) {
+                int a = turnos.get(i);
+                if (!puede.contains(horarios.get(a))) continue;
+                int donde = -1;
+                for (int f = 0; f < puestos.size(); f++) if (f != descanso && filas.get(f).get(a).contains(n)) donde = f;
+                if (donde < 0 || (donde != comodin && filas.get(donde).get(a).size() < 2) || !enUnaSolaFila(filas, n, a)) continue;
+                filas.get(donde).get(a).remove(n);
+                filas.get(descanso).get(a).add(n);
+                filas.get(descanso).get(antes).remove(n);
+                filas.get(comodin).get(antes).add(n);
+                cambio = true;
+                break;
+            }
         }
         if (!cambio) return puestos;
         List<PuestoDto> nuevos = new ArrayList<>();

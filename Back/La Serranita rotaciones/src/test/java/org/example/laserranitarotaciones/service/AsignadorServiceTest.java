@@ -99,10 +99,24 @@ class AsignadorServiceTest {
                 new PuestoDto("Carrera", List.of("4", "", "")),
                 new PuestoDto("Descanso", List.of("", "3", "4"))));
         Set<String> sabe = Set.of("tobogan", "carrera");
-        var beto = new AsignadorService.Presente(1L, "Beto", sabe, sabe, Set.of(), true);
-        var ana = new AsignadorService.Presente(2L, "Ana", sabe, sabe, Set.of(), false);
+        var beto = new AsignadorService.Presente(1L, "Beto", sabe, sabe, Set.of(), Set.of("12:00", "13:00"));
+        var ana = new AsignadorService.Presente(2L, "Ana", sabe, sabe, Set.of());
 
         assertThat(quien(asignador.asignar(conAlmuerzo, List.of(ana, beto)).asignacion())).containsEntry(4, "Beto");
+    }
+
+    @Test
+    void elQueNoTrajoComidaAlmuerzaCuandoLaCantinaAbre() {
+        // La cantina está cerrada a las 13 y abre a las 12: Beto, que no trajo comida, almuerza a las 12 (el 3).
+        PlanRotacion conAlmuerzo = PlanRotacion.de(List.of("11:00", "12:00", "13:00"), List.of(
+                new PuestoDto("Tobogán", List.of("3", "4", "3")),
+                new PuestoDto("Carrera", List.of("4", "", "")),
+                new PuestoDto("Descanso", List.of("", "3", "4"))));
+        Set<String> sabe = Set.of("tobogan", "carrera");
+        var beto = new AsignadorService.Presente(1L, "Beto", sabe, sabe, Set.of(), Set.of("13:00"));
+        var ana = new AsignadorService.Presente(2L, "Ana", sabe, sabe, Set.of());
+
+        assertThat(quien(asignador.asignar(conAlmuerzo, List.of(ana, beto)).asignacion())).containsEntry(3, "Beto");
     }
 
     private static AsignadorService.Presente presente(Long id, String nombre, Set<String> sabe, Set<String> hoy, Set<String> principales) {
@@ -112,5 +126,19 @@ class AsignadorServiceTest {
     private static Map<Integer, String> quien(List<AsignacionDto> asignacion) {
         return asignacion.stream().filter(a -> a.nombre() != null)
                 .collect(Collectors.toMap(AsignacionDto::numero, AsignacionDto::nombre));
+    }
+
+    @Test
+    void elFijoQuedaParaElQueSabeMenosYElQueSobraParaElMasVersatil() {
+        // Las dos con estrella en Baños; Nancy sabe además Minigolf. El 2 casi no tiene puesto (sobra).
+        var plan = org.example.laserranitarotaciones.model.PlanRotacion.de(List.of("11:00", "11:30"), List.of(
+                new org.example.laserranitarotaciones.model.dto.PuestoDto("Baños", null, false, List.of("1", "1")),
+                new org.example.laserranitarotaciones.model.dto.PuestoDto("Comodín", null, false, List.of("2", "2"))));
+        var nancy = new AsignadorService.Presente(10L, "Nancy", Set.of("banos", "minigolf"), Set.of("banos", "minigolf"), Set.of("banos"));
+        var evelyn = new AsignadorService.Presente(20L, "Evelyn", Set.of("banos"), Set.of("banos"), Set.of("banos"));
+        for (var orden : List.of(List.of(nancy, evelyn), List.of(evelyn, nancy))) {
+            var r = new AsignadorService().asignar(plan, orden);
+            assertThat(r.asignacion().stream().filter(a -> a.numero() == 1).findFirst().orElseThrow().nombre()).isEqualTo("Evelyn");
+        }
     }
 }
