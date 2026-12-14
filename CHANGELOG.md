@@ -5,6 +5,14 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
 
 ## Sin publicar
 
+- **Reglas sin deslizar de costado**: en la compu la tabla entra entera a lo ancho. Los puestos se reparten el ancho
+  (los nombres largos se cortan por sílaba), lo que cambia en el día va en una línea "De acá para abajo" arriba del
+  grupo de reglas al que le toca (hasta la próxima línea así) y los nombres de los puestos quedan arriba al bajar. En el
+  celular sigue igual.
+- **Cuántos hacen Sopladora y Plancha**: ya no es una tabla fija. En Configuración → Tareas, dentro de Sopladora y de
+  Plancha, se cargan filas "desde N que vinieron: M personas" (0: ese día no se hace). Viene cargado lo de siempre.
+- **Subtareas en la tarjeta**: en Configuración → General se elige si el que hace una tarea solo ve igual todas sus
+  subtareas en la tarjeta ("Siempre") o sólo el nombre de la tarea ("Sólo si la comparten", como hasta ahora).
 - **Cantina por turno**: ya no es "abierta" o "cerrada" para todo el almuerzo: se prende cada turno en que abre (puede
   estar cerrada a las 12 y abrir a las 12:30). Los que no trajeron comida almuerzan en un turno con la cantina abierta;
   si está cerrada en todos, en el último, como antes. Lo de siempre en Configuración → Almuerzo; al generar se cambia
@@ -18,6 +26,9 @@ Qué cambió en cada versión, contado para quien usa el sistema. Lo nuevo se va
   el que esté en ese puesto al abrir, o al cerrar si es de cierre. Van en su zona, al final y marcadas con el puesto;
   si esa persona además hace sectores, le tocan de la misma zona. Quedaron cargadas las de Boletería (Entrada), Casa del
   zorrito y Baños (Fondo) de la planilla.
+- **Edición rápida de reglas**: en Reglas, se toca la tabla. Cambiar (cerrado → Rota → Fijo, con − y + para la gente
+  de un fijo), Unir (dos que rotan los hace una persona; tocar una unida la separa), Inicio (dónde arranca la rueda) y
+  copiar la fila de arriba. Avisa en vivo si una regla ocupa más o menos gente; se guarda todo junto con Guardar.
 - **Pestaña Tareas**: junto a Tarjetas, Planilla y Recorridos (en Armar el día y al generar), todas las tareas del día
   por momento, con el color de su zona, quiénes las hacen, la parte de cada uno si son varios y los avisos.
 - **Edición rápida de empleados**: desde la lista de Empleados, una tabla con todos y una casilla por tarea, puesto o

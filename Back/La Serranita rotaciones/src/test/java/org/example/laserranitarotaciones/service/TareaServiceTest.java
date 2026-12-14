@@ -148,6 +148,33 @@ class TareaServiceTest {
     }
 
     @Test
+    void cuantosHacenSopladoraYPlanchaSeConfigura() {
+        var Tramo = (java.util.function.BiFunction<Integer, Integer, org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto.Tramo>)
+                org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto.Tramo::new;
+        try {
+            // Plancha: 2 desde que vienen 3 (en desorden, se ordena). La Sopladora no viene: queda como estaba.
+            var guardado = tareas.guardarCantidades(new org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto(
+                    null, List.of(Tramo.apply(3, 2), Tramo.apply(1, 0))));
+            assertThat(guardado.plancha()).containsExactly(Tramo.apply(1, 0), Tramo.apply(3, 2));
+            assertThat(guardado.sopladora()).isEqualTo(TareaService.SOPLADORA_DE_SIEMPRE);
+
+            // Vinieron 5: con lo de siempre la Plancha no se hacía; ahora la hacen 2.
+            tareas.crear(new TareaDto(null, "Planchar", 1, false, MomentoTarea.PESADA, "Plancha", 2));
+            Map<String, TareaAsignadaDto> r = tareas.repartir(new PedidoTareasDto(HOY, todos(), List.of())).stream()
+                    .collect(Collectors.toMap(TareaAsignadaDto::nombre, t -> t));
+            assertThat(r.get("Planchar").cantidad()).isEqualTo(2);
+
+            assertThatThrownBy(() -> tareas.guardarCantidades(new org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto(
+                    List.of(Tramo.apply(1, 1), Tramo.apply(1, 2)), null))).isInstanceOf(ValidacionException.class);
+            assertThatThrownBy(() -> tareas.guardarCantidades(new org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto(
+                    List.of(), null))).isInstanceOf(ValidacionException.class);
+        } finally {
+            tareas.guardarCantidades(new org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto(
+                    TareaService.SOPLADORA_DE_SIEMPRE, TareaService.PLANCHA_DE_SIEMPRE));
+        }
+    }
+
+    @Test
     void sopladoraYPlanchaVanSegunCuantosVinieron() {
         assertThat(List.of(TareaService.cantidad("Sopladora", 6), TareaService.cantidad("Sopladora", 8),
                 TareaService.cantidad("Sopladora", 20), TareaService.cantidad("Sopladora", 21))).containsExactly(1, 2, 2, 3);

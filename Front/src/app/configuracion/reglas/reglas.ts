@@ -1,10 +1,14 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import {
+  LucideCopy,
   LucideFileUp,
   LucideGripVertical,
   LucideLoaderCircle,
+  LucideMinus,
   LucidePencil,
   LucidePlus,
+  LucideTable,
   LucideTrash,
   LucideTriangleExclamationPoint,
   LucideX,
@@ -35,7 +39,7 @@ interface FilaRegla {
    * Lo de cada columna. Los puestos que hace una misma persona van en una celda ancha (span) con una barra "Rota"
    * por persona, que abarca sus puestos (desde/hasta: columnas dentro de la celda, desde 1).
    */
-  segmentos: { span: number; celda: Celda; puestos: string; barras?: { desde: number; hasta: number; inicia: boolean; detalle: string }[] }[];
+  segmentos: { span: number; celda: Celda; puestos: string; columnas: string[]; barras?: { desde: number; hasta: number; inicia: boolean; detalle: string }[] }[];
   mal: boolean;
   /** Lo que cambia en el día, por hora: "16:00" "Cajero −1". */
   horarios: { hora: string; texto: string; tipo: string; detalle: string }[];
@@ -47,11 +51,14 @@ interface FilaRegla {
   selector: 'app-reglas',
   imports: [
     EditorRegla,
+    LucideCopy,
     LucideFileUp,
     LucideGripVertical,
     LucideLoaderCircle,
+    LucideMinus,
     LucidePencil,
     LucidePlus,
+    LucideTable,
     LucideTrash,
     LucideTriangleExclamationPoint,
     LucideX,
@@ -184,9 +191,20 @@ export class Reglas implements OnInit {
     return this.puestosParque().some((p) => clavePuesto(p.nombre) === clavePuesto(puesto) && p.abreTarde?.tipo === 'ABRE_TARDE');
   }
 
-  /** Las columnas: primero los fijos, después la Tirolesa, después la rueda en el orden de rotación. */
+  /**
+   * Las columnas. En la edición rápida salen de lo guardado, así no se corren al tocar (un puesto que pasa a fijo
+   * queda donde estaba); lo nuevo va al final.
+   */
   columnas = computed(() => {
-    const reglas = this.reglas().filter((r) => r.afluencia === this.vista());
+    if (!this.rapida()) return this.columnasDe(this.reglas());
+    const base = this.columnasDe([...this.guardadas().values()]);
+    const claves = new Set(base.map(clavePuesto));
+    return [...base, ...this.columnasDe(this.reglas()).filter((c) => !claves.has(clavePuesto(c)))];
+  });
+
+  /** Primero los fijos, después la Tirolesa, después la rueda en el orden de rotación. */
+  private columnasDe(todas: ReglaApertura[]): string[] {
+    const reglas = todas.filter((r) => r.afluencia === this.vista());
     const fijos: string[] = [];
     const tarde: string[] = [];
     const rueda: string[] = [];
@@ -205,7 +223,18 @@ export class Reglas implements OnInit {
     };
     rueda.sort((a, b) => lugar(a) - lugar(b) || a.localeCompare(b));
     return [...fijos, ...tarde, ...rueda];
-  });
+  }
+
+  /** El nombre con cortes por sílaba (guion invisible) en las palabras largas: "Bús-queda", no "Búsqued-a". */
+  readonly partible = partible;
+
+  /** Si dos filas (por posición) tienen lo mismo en el día: para no repetirlo en cada una. */
+  mismoDiaQue(i: number, j: number): boolean {
+    const filas = this.filas();
+    if (j < 0 || j >= filas.length) return false;
+    const texto = (f: FilaRegla) => f.horarios.map((h) => h.hora + h.texto).join('|');
+    return texto(filas[i]) === texto(filas[j]);
+  }
 
   filas = computed<FilaRegla[]>(() =>
     this.reglas()
@@ -271,15 +300,15 @@ export class Reglas implements OnInit {
                   return { desde: Math.min(...pos), hasta: Math.max(...pos), inicia: b.arrancan[j], detalle: `Una persona hace ${unir(l)}` };
                 })
                 .sort((x, y) => x.desde - y.desde || x.hasta - y.hasta);
-              segmentos.push({ span, celda: { texto: 'Rota', clase: 'junto', inicia: b.inicia, detalle }, puestos: unir(b.nombres), barras });
+              segmentos.push({ span, celda: { texto: 'Rota', clase: 'junto', inicia: b.inicia, detalle }, puestos: unir(b.nombres), columnas: columnas.slice(i, i + span), barras });
               i += span - 1;
               continue;
             }
             const otros = b.nombres.filter((n) => clavePuesto(n) !== clave);
-            segmentos.push({ span: 1, celda: { texto: `Rota con ${otros.join(', ')}`, clase: 'rota', inicia: b.inicia, detalle }, puestos: columnas[i] });
+            segmentos.push({ span: 1, celda: { texto: `Rota con ${otros.join(', ')}`, clase: 'rota', inicia: b.inicia, detalle }, puestos: columnas[i], columnas: [columnas[i]] });
             continue;
           }
-          segmentos.push({ span: 1, celda: celdas.get(clave) ?? this.cerrado, puestos: columnas[i] });
+          segmentos.push({ span: 1, celda: celdas.get(clave) ?? this.cerrado, puestos: columnas[i], columnas: [columnas[i]] });
         }
         const horarios = [...(r.horarios ?? [])]
           .sort((a, b) => a.desde.localeCompare(b.desde))
@@ -402,9 +431,226 @@ export class Reglas implements OnInit {
     });
   }
 
+  // --- Edición rápida: se toca la tabla y se guarda todo junto con Guardar.
+
+  rapida = signal(false);
+  /** Cambiar: cerrado → Rota → Fijo. Unir: dos que rotan quedan para una persona. Inicio: dónde arranca la rueda. */
+  modo = signal<'cambiar' | 'unir' | 'inicio'>('cambiar');
+  readonly modos = [
+    { valor: 'cambiar' as const, texto: 'Cambiar', ayuda: 'Tocá una celda: cerrado → Rota → Fijo → cerrado.' },
+    { valor: 'unir' as const, texto: 'Unir', ayuda: 'Tocá dos que roten en la misma fila: los hace una persona. Tocá una unida para separarla.' },
+    { valor: 'inicio' as const, texto: 'Inicio', ayuda: 'Tocá una que rote: ahí arranca la rueda (*).' },
+  ];
+  ayudaModo = computed(() => this.modos.find((m) => m.valor === this.modo())!.ayuda);
+  /** En Unir: la primera celda tocada. */
+  elegida = signal<{ id: number | null; puesto: string } | null>(null);
+  /** Cómo está guardada cada regla (por id): para ver qué cambió y para descartar. */
+  private guardadas = signal<Map<number, ReglaApertura>>(new Map());
+  enviando = signal(false);
+
+  private firma(r: ReglaApertura): string {
+    return JSON.stringify([r.fijos, r.lugares]);
+  }
+
+  cambiadas = computed(() =>
+    this.reglas().filter((r) => {
+      const g = r.id != null ? this.guardadas().get(r.id) : undefined;
+      return !!g && this.firma(g) !== this.firma(r);
+    }),
+  );
+  hayCambios = computed(() => this.cambiadas().length > 0);
+
+  esCambiada(r: ReglaApertura): boolean {
+    return this.cambiadas().includes(r);
+  }
+
+  esElegida(r: ReglaApertura, puesto: string): boolean {
+    const e = this.elegida();
+    return !!e && e.id === r.id && clavePuesto(e.puesto) === clavePuesto(puesto);
+  }
+
+  async alternarRapida(): Promise<void> {
+    if (!this.rapida()) {
+      this.editando.set(null);
+      this.modo.set('cambiar');
+      this.rapida.set(true);
+      return;
+    }
+    if (!(await this.puedeSalir())) return;
+    this.descartar();
+    this.rapida.set(false);
+  }
+
+  elegirModo(m: 'cambiar' | 'unir' | 'inicio'): void {
+    this.modo.set(m);
+    this.elegida.set(null);
+  }
+
+  /** Cambia una copia de la regla y la pone en la lista (la tabla se rearma sola). */
+  private cambiar(r: ReglaApertura, f: (c: ReglaApertura) => void): void {
+    const c = structuredClone(r);
+    f(c);
+    this.reglas.update((l) => l.map((x) => (x === r ? c : x)));
+  }
+
+  /** Los lugares de la rueda donde está ese puesto (posición en la regla). */
+  private lugaresDe(r: ReglaApertura, puesto: string): number[] {
+    const k = clavePuesto(puesto);
+    return r.lugares.map((l, i) => (l.some((p) => clavePuesto(p) === k) ? i : -1)).filter((i) => i >= 0);
+  }
+
+  /** Se tocó una celda (o un bloque de puestos de una misma persona) en la edición rápida. */
+  tocar(r: ReglaApertura, columnas: string[]): void {
+    if (!this.rapida()) return;
+    const lugares = [...new Set(columnas.flatMap((p) => this.lugaresDe(r, p)))];
+    if (lugares.length > 1) {
+      this.toast.error('Esta la hacen dos personas a medias: se cambia con el lápiz.');
+      return;
+    }
+    const i = lugares[0] ?? -1;
+    const lugar = i >= 0 ? r.lugares[i] : null;
+    const puesto = columnas[0];
+    const modo = this.modo();
+
+    if (modo === 'cambiar') {
+      if (lugar && lugar.length > 1) {
+        this.toast.error('Para cambiarla, primero separala con Unir.');
+        return;
+      }
+      const k = clavePuesto(puesto);
+      const fijo = r.fijos.findIndex((f) => clavePuesto(f.puesto) === k);
+      this.cambiar(r, (c) => {
+        if (fijo >= 0) c.fijos.splice(fijo, 1);
+        else if (lugar) {
+          c.lugares.splice(i, 1);
+          c.fijos.push({ puesto, personas: 1 });
+        } else c.lugares.push([puesto]);
+      });
+      return;
+    }
+
+    if (!lugar) {
+      this.toast.error(modo === 'unir' ? 'En Unir se tocan puestos que roten.' : 'Tocá uno que rote.');
+      return;
+    }
+
+    if (modo === 'inicio') {
+      if (i > 0)
+        this.cambiar(r, (c) => {
+          const [l] = c.lugares.splice(i, 1);
+          c.lugares.unshift(l);
+        });
+      return;
+    }
+
+    // Unir: uno unido se separa; dos sueltos se juntan.
+    if (lugar.length > 1) {
+      this.elegida.set(null);
+      this.cambiar(r, (c) => c.lugares.splice(i, 1, ...lugar.map((p) => [p])));
+      return;
+    }
+    const e = this.elegida();
+    if (!e || e.id !== r.id) {
+      this.elegida.set({ id: r.id, puesto });
+      return;
+    }
+    if (clavePuesto(e.puesto) === clavePuesto(puesto)) {
+      this.elegida.set(null);
+      return;
+    }
+    const j = this.lugaresDe(r, e.puesto)[0];
+    this.elegida.set(null);
+    if (j === undefined) return;
+    const orden = this.columnas().map(clavePuesto);
+    const junto = [...r.lugares[j], ...lugar].sort((a, b) => orden.indexOf(clavePuesto(a)) - orden.indexOf(clavePuesto(b)));
+    this.cambiar(r, (c) => {
+      const [primero, segundo] = [Math.min(i, j), Math.max(i, j)];
+      c.lugares.splice(segundo, 1);
+      c.lugares.splice(primero, 1, junto);
+    });
+  }
+
+  /** Un fijo con una persona más o menos (de 1 a 5). */
+  personas(r: ReglaApertura, puesto: string, cuanto: number, evento: Event): void {
+    evento.stopPropagation();
+    const k = clavePuesto(puesto);
+    const f = r.fijos.find((x) => clavePuesto(x.puesto) === k);
+    if (!f) return;
+    const n = Math.min(5, Math.max(1, f.personas + cuanto));
+    if (n === f.personas) return;
+    this.cambiar(r, (c) => (c.fijos.find((x) => clavePuesto(x.puesto) === k)!.personas = n));
+  }
+
+  personasFijo(r: ReglaApertura, puesto: string): number {
+    const k = clavePuesto(puesto);
+    return r.fijos.find((x) => clavePuesto(x.puesto) === k)?.personas ?? 0;
+  }
+
+  /** La regla toma los fijos y la rueda de la fila de arriba, para retocarla. */
+  copiarDeArriba(i: number): void {
+    const filas = this.filas();
+    const arriba = filas[i - 1]?.regla;
+    if (!arriba) return;
+    this.elegida.set(null);
+    this.cambiar(filas[i].regla, (c) => {
+      c.fijos = structuredClone(arriba.fijos);
+      c.lugares = structuredClone(arriba.lugares);
+    });
+  }
+
+  descartar(): void {
+    this.elegida.set(null);
+    this.reglas.set(this.reglas().map((r) => (r.id != null && this.guardadas().get(r.id) ? structuredClone(this.guardadas().get(r.id)!) : r)));
+  }
+
+  guardarRapida(): void {
+    const lista = this.cambiadas();
+    if (!lista.length) return;
+    this.enviando.set(true);
+    forkJoin(
+      lista.map((r) =>
+        this.api.guardar(r).pipe(
+          map((guardada) => ({ r, guardada, error: null as string | null })),
+          catchError((err) => of({ r, guardada: null as ReglaApertura | null, error: mensajeDeError(err, 'no se pudo guardar.') })),
+        ),
+      ),
+    ).subscribe((resultados) => {
+      this.enviando.set(false);
+      const guardadas = new Map(this.guardadas());
+      const nuevas = new Map<ReglaApertura, ReglaApertura>();
+      for (const x of resultados) {
+        if (x.guardada?.id != null) {
+          guardadas.set(x.guardada.id, structuredClone(x.guardada));
+          nuevas.set(x.r, x.guardada);
+        } else this.toast.error(`La de ${x.r.empleados}: ${x.error}`);
+      }
+      this.guardadas.set(guardadas);
+      this.reglas.update((l) => l.map((r) => nuevas.get(r) ?? r));
+      const bien = nuevas.size;
+      if (bien) this.toast.exito(bien === 1 ? 'Regla guardada.' : `${bien} reglas guardadas.`);
+    });
+  }
+
+  async puedeSalir(): Promise<boolean> {
+    if (!this.hayCambios()) return true;
+    const n = this.cambiadas().length;
+    return this.confirmacion.pedir({
+      titulo: 'Cambios sin guardar',
+      mensaje: `Hay cambios en ${n === 1 ? '1 regla' : n + ' reglas'} sin guardar. ¿Salir igual?`,
+      aceptar: 'Salir sin guardar',
+      peligro: true,
+    });
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  avisarAlCerrar(evento: BeforeUnloadEvent): void {
+    if (this.hayCambios()) evento.preventDefault();
+  }
+
   private cargar(): void {
     this.api.listar().subscribe({
       next: (l) => {
+        this.guardadas.set(new Map(l.filter((r) => r.id != null).map((r) => [r.id!, structuredClone(r)])));
         this.reglas.set(l);
         this.cargando.set(false);
       },
@@ -419,4 +665,38 @@ export class Reglas implements OnInit {
 /** "A", "A y B", "A, B y C". */
 function unir(partes: string[]): string {
   return partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}
+
+/**
+ * Pone guiones invisibles (­) entre sílabas de las palabras largas, para que el nombre de un puesto en una columna
+ * angosta se corte bien ("Labe-rinto"). Regla simple del castellano: vocal-consonante-vocal corta antes de la
+ * consonante; dos consonantes entre vocales, entre ellas (salvo ch, ll, rr y las que terminan en l o r: bl, tr…).
+ */
+export function partible(texto: string): string {
+  const vocal = (c: string) => /[aeiouáéíóúü]/i.test(c);
+  return texto
+    .split(' ')
+    .map((p) => {
+      if (p.length < 7) return p;
+      let r = '';
+      for (let i = 0; i < p.length; i++) {
+        const corte =
+          i >= 2 &&
+          i <= p.length - 2 &&
+          ((vocal(p[i - 1]) && !vocal(p[i]) && vocal(p[i + 1])) ||
+            (vocal(p[i - 2]) &&
+              !vocal(p[i - 1]) &&
+              !vocal(p[i]) &&
+              vocal(p[i + 1] ?? '') &&
+              !['ch', 'll', 'rr', 'qu'].includes((p[i - 1] + p[i]).toLowerCase()) &&
+              !(/[lr]/i.test(p[i]) && /[bcdfgkpt]/i.test(p[i - 1]))));
+        // Grupos que no se separan: con "qu", "ch", "ll" y "rr" se corta antes del grupo.
+        const antesDeGrupo =
+          i >= 1 && i <= p.length - 3 && vocal(p[i - 1]) && ['ch', 'll', 'rr', 'qu'].includes((p[i] + p[i + 1]).toLowerCase()) && vocal(p[i + 2]);
+        if ((corte || antesDeGrupo) && i >= 2 && p.length - i >= 2) r += '­';
+        r += p[i];
+      }
+      return r;
+    })
+    .join(' ');
 }

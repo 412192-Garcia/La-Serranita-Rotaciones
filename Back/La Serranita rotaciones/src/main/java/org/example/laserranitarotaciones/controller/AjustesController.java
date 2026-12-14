@@ -17,7 +17,7 @@ public class AjustesController {
 
     private final AjustesService ajustes;
 
-    @Operation(summary = "Los ajustes generales: si se piden refuerzos")
+    @Operation(summary = "Los ajustes generales: si se piden refuerzos y si se muestran siempre las subtareas")
     @GetMapping
     public AjustesDto leer() {
         return ajustes.leer();

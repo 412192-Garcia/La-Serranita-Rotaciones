@@ -153,6 +153,51 @@ h2 {
   color: var(--color-text-muted);
 }
 
+/* Cuántos hacen la Sopladora y la Plancha según cuántos vinieron. */
+.tramos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tramos .etiqueta {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.tramo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.tramo input {
+  width: 64px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pie-tramos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (pointer: coarse) {
+  .tramo input {
+    min-height: 44px;
+  }
+}
+
 /* Agregar una tarea en el bloque. */
 .nueva {
   display: flex;

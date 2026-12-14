@@ -25,6 +25,19 @@ class AjustesServiceTest {
         assertThat(ajustes.leer().permitirRefuerzos()).isTrue();
     }
 
+    @Test
+    void lasSubtareasSiempreSeGuardanYNoSeBorranAlGuardarSoloLosRefuerzos() {
+        boolean refuerzos = ajustes.leer().permitirRefuerzos();
+        try {
+            assertThat(ajustes.guardar(new AjustesDto(refuerzos, true)).subtareasSiempre()).isTrue();
+            // Lo de antes (sólo refuerzos) no lo apaga.
+            assertThat(ajustes.guardar(new AjustesDto(refuerzos)).subtareasSiempre()).isTrue();
+            assertThat(ajustes.guardar(new AjustesDto(refuerzos, false)).subtareasSiempre()).isFalse();
+        } finally {
+            ajustes.guardar(new AjustesDto(refuerzos, false));
+        }
+    }
+
     @Autowired
     private AlmuerzoService almuerzo;
 

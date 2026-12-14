@@ -16,13 +16,15 @@ public class AjustesService {
 
     @Transactional(readOnly = true)
     public AjustesDto leer() {
-        return new AjustesDto(repositorio.findById(Ajustes.ID).map(Ajustes::isPermitirRefuerzos).orElse(false));
+        Ajustes a = repositorio.findById(Ajustes.ID).orElse(null);
+        return new AjustesDto(a != null && a.isPermitirRefuerzos(), a != null && a.isSubtareasSiempre());
     }
 
     @Transactional
     public AjustesDto guardar(AjustesDto dto) {
         Ajustes a = repositorio.findById(Ajustes.ID).orElseGet(Ajustes::new);
         a.setPermitirRefuerzos(dto != null && dto.permitirRefuerzos());
+        if (dto != null && dto.subtareasSiempre() != null) a.setSubtareasSiempre(dto.subtareasSiempre());
         repositorio.save(a);
         return leer();
     }

@@ -73,8 +73,8 @@ export interface TareaAsignada {
 }
 
 /**
- * Una tarea en la tarjeta: "Antes de abrir: Abrir Tobogán (con Beto)". subtareas: la parte de esa persona, sólo si la
- * tarea es compartida (si la hace sola, hace todo).
+ * Una tarea en la tarjeta: "Antes de abrir: Abrir Tobogán (con Beto)". subtareas: la parte de esa persona si la tarea
+ * es compartida; si la hace sola, todas sólo con el ajuste "Subtareas siempre" (si no, sólo el nombre de la tarea).
  */
 export interface LineaTarea {
   cuando: string;
@@ -140,9 +140,14 @@ export type CompaneroDe = (empleadoId: number) => number | null | undefined;
 
 /**
  * Cuando una tarea la hacen dos o más, las subtareas se reparten en orden y parejo: el primero las primeras, etc. El que
- * está en entrenamiento hace la misma parte que su acompañante. Si la hace uno solo (o no tiene subtareas), vacío.
+ * está en entrenamiento hace la misma parte que su acompañante. Si la hace uno solo, todas con siempre; si no (o no
+ * tiene subtareas), vacío.
  */
-export function partesDeSubtareas(t: { empleadoIds: number[]; subtareas?: string[] }, companeroDe?: CompaneroDe): Map<number, string[]> {
+export function partesDeSubtareas(
+  t: { empleadoIds: number[]; subtareas?: string[] },
+  companeroDe?: CompaneroDe,
+  siempre = false,
+): Map<number, string[]> {
   const partes = new Map<number, string[]>();
   const subtareas = t.subtareas ?? [];
   // Los que reparten: todos menos el que va con su acompañante (si el acompañante también está).
@@ -150,7 +155,7 @@ export function partesDeSubtareas(t: { empleadoIds: number[]; subtareas?: string
     const c = companeroDe?.(id);
     return c == null || !t.empleadoIds.includes(c);
   });
-  if (reparten.length < 2 || !subtareas.length) return partes;
+  if (!subtareas.length || reparten.length === 0 || (reparten.length === 1 && !siempre)) return partes;
   reparten.forEach((id, i) => {
     const desde = Math.floor((i * subtareas.length) / reparten.length);
     const hasta = Math.floor(((i + 1) * subtareas.length) / reparten.length);
@@ -176,6 +181,8 @@ export function lineasDeTareas(
   empleadoId: number,
   nombreDe: (id: number) => string,
   companeroDe?: CompaneroDe,
+  /** Con true, el que hace una tarea solo también ve sus subtareas en la tarjeta. */
+  subtareasSiempre = false,
 ): LineaTarea[] {
   const lineas: LineaTarea[] = [];
   for (const m of MOMENTOS) {
@@ -187,7 +194,7 @@ export function lineasDeTareas(
         return otros.length ? `${t.nombre} (con ${otros.join(', ')})` : t.nombre;
       })
       .join(' y ');
-    const subtareas = suyas.flatMap((t) => partesDeSubtareas(t, companeroDe).get(empleadoId) ?? []);
+    const subtareas = suyas.flatMap((t) => partesDeSubtareas(t, companeroDe, subtareasSiempre).get(empleadoId) ?? []);
     lineas.push({ cuando: m.enTarjeta, texto, ...(subtareas.length ? { subtareas } : {}) });
   }
   return lineas;
@@ -228,4 +235,32 @@ export function comodinesAlAbrir(c: Cronograma, idDe: (numero: number) => number
     .filter((n) => /^\d+$/.test(n))
     .map((n) => idDe(Number(n)))
     .filter((id): id is number => id != null);
+}
+
+/** Desde esa cantidad de gente que vino, la tarea la hacen esas personas (0: ese día no se hace). */
+export interface TramoPesada {
+  desde: number;
+  personas: number;
+}
+
+/** Cuántos hacen la Sopladora y la Plancha según cuántos vinieron (Configuración → Tareas). */
+export interface CantidadesPesadas {
+  sopladora: TramoPesada[];
+  plancha: TramoPesada[];
+}
+
+/** "1 hasta 7, 2 de 8 a 20 y 3 desde 21" (0: "ninguno"). */
+export function textoTramos(tramos: TramoPesada[]): string {
+  const orden = [...tramos].sort((a, b) => a.desde - b.desde);
+  const partes = orden.map((t, i) => {
+    const p = t.personas === 0 ? 'ninguno' : String(t.personas);
+    const siguiente = orden[i + 1];
+    if (!siguiente) return i === 0 && t.desde <= 1 ? `${p} siempre` : `${p} desde ${t.desde}`;
+    const hasta = siguiente.desde - 1;
+    if (hasta === t.desde) return `${p} con ${t.desde}`;
+    return i === 0 && t.desde <= 1 ? `${p} hasta ${hasta}` : `${p} de ${t.desde} a ${hasta}`;
+  });
+  const antes = orden.length && orden[0].desde > 1 ? [`ninguno hasta ${orden[0].desde - 1}`] : [];
+  const todo = [...antes, ...partes];
+  return todo.length > 1 ? `${todo.slice(0, -1).join(', ')} y ${todo[todo.length - 1]}` : (todo[0] ?? '');
 }

@@ -19,4 +19,23 @@
       }
     </p>
   </section>
+
+  <section class="panel bloque">
+    <h3><svg lucideListChecks [strokeWidth]="2.25"></svg> Subtareas en la tarjeta</h3>
+    <div class="opciones">
+      <button type="button" class="chip" [class.activa]="!subtareas()" [attr.aria-pressed]="!subtareas()" [disabled]="guardando()" (click)="cambiarSubtareas(false)">
+        Sólo si la comparten
+      </button>
+      <button type="button" class="chip" [class.activa]="subtareas()" [attr.aria-pressed]="subtareas()" [disabled]="guardando()" (click)="cambiarSubtareas(true)">
+        Siempre
+      </button>
+    </div>
+    <p class="ayuda">
+      @if (subtareas()) {
+        Aunque una tarea la haga uno solo, en su tarjeta salen todas sus subtareas.
+      } @else {
+        Si una tarea la hace uno solo, en su tarjeta sale sólo el nombre de la tarea. Si la comparten, cada uno ve su parte.
+      }
+    </p>
+  </section>
 }

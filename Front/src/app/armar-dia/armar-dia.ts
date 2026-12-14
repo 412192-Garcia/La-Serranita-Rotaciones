@@ -20,6 +20,7 @@ import { Empleado, clavePuesto, nombreCorto, puedeHacer } from '../models/emplea
 import { CronogramaService, mensajeDeError } from '../services/cronograma.service';
 import { EmpleadoService } from '../services/empleado.service';
 import { TareaService } from '../services/tarea.service';
+import { AjustesService } from '../services/ajustes.service';
 import { GrupoService } from '../services/grupo.service';
 import { DiaService } from '../services/dia.service';
 import { PuestoService } from '../services/puesto.service';
@@ -103,6 +104,7 @@ export class ArmarDia implements OnInit {
   private api = inject(CronogramaService);
   private empleadosApi = inject(EmpleadoService);
   private tareasApi = inject(TareaService);
+  private ajustes = inject(AjustesService);
   private gruposApi = inject(GrupoService);
   private dias = inject(DiaService);
   private puestosApi = inject(PuestoService);
@@ -190,6 +192,7 @@ export class ArmarDia implements OnInit {
   }
 
   ngOnInit(): void {
+    this.ajustes.cargar();
     forkJoin({ empleados: this.empleadosApi.listar(), grupos: this.gruposApi.listar(), puestos: this.puestosApi.listar() }).subscribe({
       next: ({ empleados: l, grupos, puestos }) => {
         this.grupos.set(grupos);
@@ -329,7 +332,7 @@ export class ArmarDia implements OnInit {
         nombre: nombreCorto(e),
         detalle: `acompaña a ${nombres.join(' y a ')}`,
         tarjeta: { empleado: 0, descanso, renglones },
-        tareas: lineasDeTareas(this.tareasDelDia(), e.id!, (id) => this.nombreDe(id), this.companeroDe()),
+        tareas: lineasDeTareas(this.tareasDelDia(), e.id!, (id) => this.nombreDe(id), this.companeroDe(), this.ajustes.subtareasSiempre()),
       });
     }
     return resultado;
@@ -403,7 +406,8 @@ export class ArmarDia implements OnInit {
   tareasPorNumero = computed(() => {
     const mapa = new Map<number, LineaTarea[]>();
     this.asignacion().forEach((id, numero) => {
-      const lineas = id == null ? [] : lineasDeTareas(this.tareasDelDia(), id, (x) => this.nombreDe(x), this.companeroDe());
+      const lineas =
+        id == null ? [] : lineasDeTareas(this.tareasDelDia(), id, (x) => this.nombreDe(x), this.companeroDe(), this.ajustes.subtareasSiempre());
       if (lineas.length) mapa.set(numero, lineas);
     });
     return mapa;

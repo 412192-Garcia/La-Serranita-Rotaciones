@@ -1,6 +1,18 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { LucideChevronDown, LucideChevronUp, LucideLoaderCircle, LucidePlus, LucideTrash, LucideX } from '@lucide/angular';
-import { CATEGORIAS, esPesada, momentoDeCategoria, MomentoTarea, MOMENTOS, ordenCategoria, Tarea, textoCategoria } from '../../models/tarea';
+import {
+  CantidadesPesadas,
+  CATEGORIAS,
+  esPesada,
+  momentoDeCategoria,
+  MomentoTarea,
+  MOMENTOS,
+  ordenCategoria,
+  Tarea,
+  textoCategoria,
+  textoTramos,
+  TramoPesada,
+} from '../../models/tarea';
 import { mensajeDeError } from '../../services/cronograma.service';
 import { PuestoService } from '../../services/puesto.service';
 import { TareaService } from '../../services/tarea.service';
@@ -43,15 +55,18 @@ export class Tareas implements OnInit {
   private static readonly PESTANAS: Record<MomentoTarea, { titulo: string; ayuda: string }> = {
     APERTURA: {
       titulo: 'Apertura',
-      ayuda:
-        'Antes de abrir. Se reparten entre todos, una persona por tarea; la Plancha va según cuántos vinieron: ninguno hasta 6, 1 con 7 u 8, 2 hasta 21 y 3 desde 22.',
+      ayuda: 'Antes de abrir. Se reparten entre todos, una persona por tarea; la Plancha va según cuántos vinieron.',
     },
     PESADA: {
       titulo: 'Comodín',
-      ayuda: 'Apenas abre, las hacen los que quedan en Comodín. La Sopladora va según cuántos vinieron: 1 hasta 7, 2 hasta 20 y 3 desde 21.',
+      ayuda: 'Apenas abre, las hacen los que quedan en Comodín. La Sopladora va según cuántos vinieron.',
     },
     CIERRE: { titulo: 'Cierre', ayuda: 'Al cerrar. Se reparten entre todos, una persona por tarea.' },
   };
+
+  /** Cuántos hacen la Sopladora y la Plancha según cuántos vinieron. */
+  cantidades = signal<CantidadesPesadas | null>(null);
+  readonly textoTramos = textoTramos;
 
   pestanas = computed(() =>
     MOMENTOS.map((m) => ({
@@ -94,6 +109,7 @@ export class Tareas implements OnInit {
   guardandoNueva = signal(false);
 
   ngOnInit(): void {
+    this.api.cantidades().subscribe({ next: (c) => this.cantidades.set(c), error: (e) => this.toast.error(mensajeDeError(e)) });
     this.puestosApi.listar().subscribe({ next: (l) => this.puestos.set(l.map((p) => p.nombre).sort((a, b) => a.localeCompare(b))) });
     this.api.listar().subscribe({
       next: (l) => {
@@ -128,6 +144,50 @@ export class Tareas implements OnInit {
     this.nombreNueva.set('');
     this.errorNueva.set('');
     this.abierta.set(null);
+  }
+
+  /** Los tramos de Sopladora o Plancha. */
+  tramosDe(categoria: string): TramoPesada[] {
+    const c = this.cantidades();
+    if (!c) return [];
+    return categoria === 'Sopladora' ? c.sopladora : categoria === 'Plancha' ? c.plancha : [];
+  }
+
+  /** Cambia un número de una fila (desde o personas) y guarda. */
+  cambiarTramo(categoria: string, i: number, campo: keyof TramoPesada, evento: Event): void {
+    const n = Number((evento.target as HTMLInputElement).value);
+    if (!Number.isInteger(n)) return;
+    this.guardarTramos(categoria, this.tramosDe(categoria).map((t, k) => (k === i ? { ...t, [campo]: n } : t)));
+  }
+
+  /** Suma una fila: desde uno más que la última, con una persona más. */
+  sumarTramo(categoria: string): void {
+    const tramos = this.tramosDe(categoria);
+    const ultimo = tramos[tramos.length - 1];
+    this.guardarTramos(categoria, [...tramos, { desde: (ultimo?.desde ?? 0) + 5, personas: Math.min(10, (ultimo?.personas ?? 0) + 1) }]);
+  }
+
+  quitarTramo(categoria: string, i: number): void {
+    const tramos = this.tramosDe(categoria);
+    if (tramos.length <= 1) return;
+    this.guardarTramos(categoria, tramos.filter((_, k) => k !== i));
+  }
+
+  private guardarTramos(categoria: string, tramos: TramoPesada[]): void {
+    const cambio = categoria === 'Sopladora' ? { sopladora: tramos } : { plancha: tramos };
+    this.api.guardarCantidades(cambio).subscribe({
+      next: (c) => {
+        this.cantidades.set(c);
+        this.toast.exito('Guardado.');
+      },
+      error: (e) => {
+        this.toast.error(mensajeDeError(e, 'No se pudo guardar.'));
+        // Vuelve a lo guardado (los campos muestran lo de antes).
+        const antes = this.cantidades();
+        this.cantidades.set(null);
+        setTimeout(() => this.cantidades.set(antes));
+      },
+    });
   }
 
   cancelarNueva(): void {

@@ -22,4 +22,16 @@ public class Ajustes {
     /** Si se piden refuerzos para lo que nadie puede cubrir. Apagado: queda cerrado y se avisa. */
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean permitirRefuerzos;
+
+    /** Si la tarjeta muestra las subtareas aunque la tarea la haga uno solo. Apagado: sólo si la comparten. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean subtareasSiempre;
+
+    /** Cuántos hacen la Sopladora según cuántos vinieron: "1:1,8:2,21:3" (desde:personas). null: lo de siempre. */
+    @Column(length = 300)
+    private String tramosSopladora;
+
+    /** Lo mismo para la Plancha: "1:0,7:1,9:2,22:3". null: lo de siempre. */
+    @Column(length = 300)
+    private String tramosPlancha;
 }

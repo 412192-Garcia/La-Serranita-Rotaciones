@@ -28,6 +28,51 @@
         </button>
       </header>
 
+      @if (esPesada(g.nombre) && cantidades()) {
+        <div class="tramos">
+          <span class="etiqueta">Cuántos la hacen según cuántos vinieron</span>
+          @for (t of tramosDe(g.nombre); track $index; let i = $index) {
+            <div class="tramo">
+              <span>Desde</span>
+              <input
+                type="number"
+                min="1"
+                max="60"
+                inputmode="numeric"
+                [attr.aria-label]="'Desde cuántos que vinieron, fila ' + (i + 1)"
+                [value]="t.desde"
+                (change)="cambiarTramo(g.nombre, i, 'desde', $event)"
+              />
+              <span>que vinieron:</span>
+              <input
+                type="number"
+                min="0"
+                max="10"
+                inputmode="numeric"
+                [attr.aria-label]="'Personas, fila ' + (i + 1)"
+                [value]="t.personas"
+                (change)="cambiarTramo(g.nombre, i, 'personas', $event)"
+              />
+              <span>{{ t.personas === 1 ? 'persona' : 'personas' }}</span>
+              <button
+                type="button"
+                class="btn-icono peligro"
+                title="Quitar fila"
+                aria-label="Quitar fila"
+                [disabled]="tramosDe(g.nombre).length <= 1"
+                (click)="quitarTramo(g.nombre, i)"
+              >
+                <svg lucideX [strokeWidth]="2.5"></svg>
+              </button>
+            </div>
+          }
+          <div class="pie-tramos">
+            <button type="button" class="btn-secundario" (click)="sumarTramo(g.nombre)"><svg lucidePlus [strokeWidth]="2.5"></svg> Sumar fila</button>
+            <span class="ayuda">{{ textoTramos(tramosDe(g.nombre)) }}.</span>
+          </div>
+        </div>
+      }
+
       @if (agregandoEn() === g.nombre) {
         <div class="nueva">
           <input

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Tarea, TareaAsignada, TareaHistorial } from '../models/tarea';
+import { CantidadesPesadas, Tarea, TareaAsignada, TareaHistorial } from '../models/tarea';
 
 @Injectable({ providedIn: 'root' })
 export class TareaService {
@@ -15,6 +15,15 @@ export class TareaService {
 
   guardar(t: Tarea): Observable<Tarea> {
     return t.id == null ? this.http.post<Tarea>(this.url, t) : this.http.put<Tarea>(`${this.url}/${t.id}`, t);
+  }
+
+  /** Cuántos hacen la Sopladora y la Plancha según cuántos vinieron. */
+  cantidades(): Observable<CantidadesPesadas> {
+    return this.http.get<CantidadesPesadas>(`${this.url}/cantidades`);
+  }
+
+  guardarCantidades(c: Partial<CantidadesPesadas>): Observable<CantidadesPesadas> {
+    return this.http.put<CantidadesPesadas>(`${this.url}/cantidades`, c);
   }
 
   eliminar(id: number): Observable<void> {

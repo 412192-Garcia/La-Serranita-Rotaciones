@@ -23,6 +23,7 @@ import { PuestoParque, TIPOS_HORARIO, personasSegun, tipoHorario } from '../../m
 import { PuestoService } from '../../services/puesto.service';
 import { DiaParaGenerar, DiaService } from '../../services/dia.service';
 import { TareaService } from '../../services/tarea.service';
+import { AjustesService } from '../../services/ajustes.service';
 import { ReglaApertura, puestosDeReglasConHora, reglaPara, ruedaDe } from '../../models/regla';
 import { Almuerzo, TURNOS_DE_SIEMPRE, cantinaCerradaEn, textoBloqueo, textoTurnos, turnosDe } from '../../models/almuerzo';
 import { CantinaTurnos } from '../../shared/cantina-turnos/cantina-turnos';
@@ -130,6 +131,7 @@ export class Generador implements OnInit {
   /** Con los que vinieron hoy (desde Armar el día): la cantidad de empleados es la de ellos. */
   dia = signal<DiaParaGenerar | null>(null);
   private tareasApi = inject(TareaService);
+  private ajustes = inject(AjustesService);
   /** Número → sus tareas del día (antes de abrir, pesadas, al cierre), si se generó con los que vinieron. */
   tareas = signal<Map<number, LineaTarea[]>>(new Map());
   /** Todas las tareas del día juntas, para la pestaña Tareas. */
@@ -289,6 +291,7 @@ export class Generador implements OnInit {
   puestosDeLaRueda = computed(() => this.pedido().rueda.flatMap((l) => l.puestos));
 
   ngOnInit(): void {
+    this.ajustes.cargar();
     const dia = this.ruta.snapshot.queryParamMap.get('dia') ? this.dias.paraGenerar() : null;
     this.dia.set(dia);
     this.tiroleses.set(dia?.tiroleses ?? 0);
@@ -780,7 +783,7 @@ export class Generador implements OnInit {
         const porNumero = new Map<number, LineaTarea[]>();
         for (const a of asignacion) {
           if (a.empleadoId == null) continue;
-          const lineas = lineasDeTareas(lista, a.empleadoId, (x) => nombre.get(x) ?? '', (x) => companero.get(x));
+          const lineas = lineasDeTareas(lista, a.empleadoId, (x) => nombre.get(x) ?? '', (x) => companero.get(x), this.ajustes.subtareasSiempre());
           if (lineas.length) porNumero.set(a.numero, lineas);
         }
         this.tareas.set(porNumero);

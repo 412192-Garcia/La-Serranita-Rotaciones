@@ -3,14 +3,19 @@
 <div class="barra">
   <h2>Reglas</h2>
   <div class="barra-acciones">
-    <button type="button" class="btn-secundario" [disabled]="importando()" (click)="confirmarImportar(selector)">
+    @if (reglas().length) {
+      <button type="button" class="btn-secundario" [class.activa]="rapida()" [attr.aria-pressed]="rapida()" (click)="alternarRapida()">
+        <svg lucideTable [strokeWidth]="2.5"></svg> Edición rápida
+      </button>
+    }
+    <button type="button" class="btn-secundario" [disabled]="importando() || rapida()" (click)="confirmarImportar(selector)">
       @if (importando()) {
         <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg> Importando…
       } @else {
         <svg lucideFileUp [strokeWidth]="2.5"></svg> Importar Excel
       }
     </button>
-    <button type="button" class="btn-primario" (click)="nueva()"><svg lucidePlus [strokeWidth]="2.5"></svg> Regla</button>
+    <button type="button" class="btn-primario" [disabled]="rapida()" (click)="nueva()"><svg lucidePlus [strokeWidth]="2.5"></svg> Regla</button>
   </div>
 </div>
 <p class="ayuda">
@@ -36,7 +41,7 @@
 }
 
 @if (reglas().length) {
-  <section class="panel tabla-reglas">
+  <section class="panel tabla-reglas" [class.en-rapida]="rapida()">
     <div class="tabla-cabecera">
       <h3>Cuánta gente se espera</h3>
       <div class="opciones">
@@ -45,6 +50,30 @@
         }
       </div>
     </div>
+    @if (rapida()) {
+      <div class="barra-rapida">
+        <div class="opciones" role="group" aria-label="Qué hace tocar una celda">
+          @for (m of modos; track m.valor) {
+            <button type="button" class="chip" [class.activa]="modo() === m.valor" [attr.aria-pressed]="modo() === m.valor" (click)="elegirModo(m.valor)">
+              {{ m.texto }}
+            </button>
+          }
+        </div>
+        <span class="ayuda-modo">{{ ayudaModo() }}</span>
+        <div class="acciones-rapida">
+          @if (hayCambios()) {
+            <span class="cuantas-cambiadas">{{ cambiadas().length === 1 ? '1 regla cambiada' : cambiadas().length + ' reglas cambiadas' }}</span>
+          }
+          <button type="button" class="btn-secundario" [disabled]="!hayCambios() || enviando()" (click)="descartar()">Descartar</button>
+          <button type="button" class="btn-primario" [disabled]="!hayCambios() || enviando()" (click)="guardarRapida()">
+            @if (enviando()) {
+              <svg lucideLoaderCircle class="girando" [strokeWidth]="2.5"></svg>
+            }
+            Guardar
+          </button>
+        </div>
+      </div>
+    }
     @if (filas().length) {
       <div class="fichas">
         @for (f of filas(); track f.regla.id) {
@@ -94,15 +123,29 @@
             <tr>
               <th class="col-vinieron">Vinieron</th>
               @for (c of columnas(); track c) {
-                <th class="col-puesto">{{ c }}</th>
+                <th class="col-puesto" [title]="c">{{ partible(c) }}</th>
               }
-              <th class="col-horarios">En el día</th>
               <th class="col-acciones" aria-label="Acciones"></th>
             </tr>
           </thead>
           <tbody>
-            @for (f of filas(); track f.regla.id) {
-              <tr>
+            @for (f of filas(); track f.regla.id; let fi = $index) {
+              @if (fi === 0 ? f.horarios.length : !mismoDiaQue(fi, fi - 1)) {
+                <!-- Lo que cambia en el día va arriba de las reglas a las que les toca: vale para esa y todas las de
+                     abajo, hasta la próxima línea como esta. -->
+                <tr class="fila-dia">
+                  <td></td>
+                  <td [attr.colspan]="columnas().length + 1">
+                    <span class="en-el-dia">De acá para abajo, en el día:</span>
+                    @for (h of f.horarios; track $index) {
+                      <span [class]="'horario-dia tipo-' + h.tipo" [title]="h.detalle"><b>{{ h.hora }}</b> {{ h.texto }}</span>
+                    } @empty {
+                      <span class="sin-horarios">no cambia nada.</span>
+                    }
+                  </td>
+                </tr>
+              }
+              <tr [class.cambiada]="rapida() && esCambiada(f.regla)">
                 <th class="col-vinieron">
                   {{ f.regla.empleados }}
                   @if (f.mal) {
@@ -112,14 +155,14 @@
                 @for (s of f.segmentos; track $index) {
                   @if (s.barras && s.barras.length === 1) {
                     <!-- Una sola persona: una celda ancha, del alto de las demás. -->
-                    <td class="celda-junto" [attr.colspan]="s.span" [title]="s.barras[0].detalle">
+                    <td class="celda-junto" [class.editable]="rapida()" [attr.colspan]="s.span" [title]="s.barras[0].detalle" (click)="tocar(f.regla, s.columnas)">
                       @if (s.barras[0].inicia) {
                         <span class="arranca" title="Ahí arranca la rueda">*</span>
                       }
                       Rota
                     </td>
                   } @else if (s.barras) {
-                    <td class="celda-barras" [attr.colspan]="s.span" [title]="s.celda.detalle">
+                    <td class="celda-barras" [class.editable]="rapida()" [attr.colspan]="s.span" [title]="s.celda.detalle" (click)="tocar(f.regla, s.columnas)">
                       <div class="barras" [style.grid-template-columns]="'repeat(' + s.span + ', 1fr)'">
                         @for (b of s.barras; track $index) {
                           <div class="barra-persona" [style.grid-column]="b.desde + ' / ' + (b.hasta + 1)" [title]="b.detalle">
@@ -132,35 +175,54 @@
                       </div>
                     </td>
                   } @else {
-                    <td [class]="'celda-' + s.celda.clase" [title]="s.puestos + ': ' + s.celda.detalle">
+                    <td
+                      [class]="'celda-' + s.celda.clase"
+                      [class.editable]="rapida()"
+                      [class.elegida]="rapida() && esElegida(f.regla, s.columnas[0])"
+                      [title]="s.puestos + ': ' + s.celda.detalle"
+                      (click)="tocar(f.regla, s.columnas)"
+                    >
                       @if (s.celda.inicia) {
                         <span class="arranca" title="Ahí arranca la rueda">*</span>
                       }
-                      {{ s.celda.texto }}
+                      @if (rapida() && modo() === 'cambiar' && (s.celda.clase === 'fijo' || s.celda.clase === 'tarde')) {
+                        <span class="personas-fijo">
+                          <button type="button" class="btn-personas" [attr.aria-label]="'Una persona menos en ' + s.puestos" [disabled]="personasFijo(f.regla, s.columnas[0]) <= 1" (click)="personas(f.regla, s.columnas[0], -1, $event)">
+                            <svg lucideMinus [strokeWidth]="2.5"></svg>
+                          </button>
+                          <span>{{ s.celda.texto }}</span>
+                          <button type="button" class="btn-personas" [attr.aria-label]="'Una persona más en ' + s.puestos" [disabled]="personasFijo(f.regla, s.columnas[0]) >= 5" (click)="personas(f.regla, s.columnas[0], 1, $event)">
+                            <svg lucidePlus [strokeWidth]="2.5"></svg>
+                          </button>
+                        </span>
+                      } @else {
+                        {{ s.celda.texto }}
+                      }
                     </td>
                   }
                 }
-                <td class="col-horarios">
-                  @for (h of f.horarios; track $index) {
-                    <span class="horario-dia" [class]="'horario-dia tipo-' + h.tipo" [title]="h.detalle">
-                      <b>{{ h.hora }}</b> {{ h.texto }}
-                    </span>
-                  } @empty {
-                    <span class="sin-horarios">—</span>
-                  }
-                </td>
                 <td class="col-acciones">
+                  <span class="acciones-fila">
+                  @if (rapida()) {
+                    @if (fi > 0) {
+                      <button type="button" class="btn-mini" [attr.aria-label]="'Copiar en la de ' + f.regla.empleados + ' la de arriba'" title="Copiar la de arriba" (click)="copiarDeArriba(fi)">
+                        <svg lucideCopy [strokeWidth]="2.25"></svg>
+                      </button>
+                    }
+                  } @else {
                   <button type="button" class="btn-mini" [attr.aria-label]="'Editar la de ' + f.regla.empleados" title="Editar" (click)="empezar(f.regla.empleados, vista())">
                     <svg lucidePencil [strokeWidth]="2.25"></svg>
                   </button>
                   <button type="button" class="btn-mini" [attr.aria-label]="'Borrar la de ' + f.regla.empleados" title="Borrar" (click)="borrar(f.regla)">
                     <svg lucideTrash [strokeWidth]="2.25"></svg>
                   </button>
+                  }
+                  </span>
                 </td>
               </tr>
               @if (f.mal) {
                 <tr class="fila-nota">
-                  <td [attr.colspan]="columnas().length + 3">
+                  <td [attr.colspan]="columnas().length + 2">
                     <span class="mal">Ocupa {{ personasDe(f.regla) }} personas, no {{ f.regla.empleados }}.</span>
                   </td>
                 </tr>

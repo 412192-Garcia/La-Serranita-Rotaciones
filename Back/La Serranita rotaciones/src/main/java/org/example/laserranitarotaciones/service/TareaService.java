@@ -1,12 +1,15 @@
 package org.example.laserranitarotaciones.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto;
+import org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto.Tramo;
 import org.example.laserranitarotaciones.model.dto.EmpleadoDto;
 import org.example.laserranitarotaciones.model.dto.PedidoTareasDto;
 import org.example.laserranitarotaciones.model.dto.PresenteTareaDto;
 import org.example.laserranitarotaciones.model.dto.TareaAsignadaDto;
 import org.example.laserranitarotaciones.model.dto.TareaDto;
 import org.example.laserranitarotaciones.model.dto.TareaHistorialDto;
+import org.example.laserranitarotaciones.model.entity.Ajustes;
 import org.example.laserranitarotaciones.model.entity.MomentoTarea;
 import org.example.laserranitarotaciones.model.dto.TareaHechaDto;
 import org.example.laserranitarotaciones.model.entity.Tarea;
@@ -46,14 +49,82 @@ public class TareaService {
     /** Cuándo se hacen: la Sopladora, los de Comodín apenas abre; la Plancha, entre todos antes de abrir. */
     static final Map<String, MomentoTarea> MOMENTO_FIJO = Map.of("Sopladora", MomentoTarea.PESADA, "Plancha", MomentoTarea.APERTURA);
 
-    /**
-     * Cuántas personas hacen la tarea según cuántos vinieron (la planilla del parque): Sopladora 1 hasta 7, 2 hasta 20
-     * y 3 desde 21; Plancha ninguna hasta 6, 1 con 7 u 8, 2 hasta 21 y 3 desde 22. Las demás, una.
-     */
+    /** Lo de siempre (la planilla del parque): Sopladora 1 hasta 7, 2 hasta 20 y 3 desde 21. */
+    static final List<Tramo> SOPLADORA_DE_SIEMPRE = List.of(new Tramo(1, 1), new Tramo(8, 2), new Tramo(21, 3));
+    /** Plancha: ninguna hasta 6, 1 con 7 u 8, 2 hasta 21 y 3 desde 22. */
+    static final List<Tramo> PLANCHA_DE_SIEMPRE = List.of(new Tramo(1, 0), new Tramo(7, 1), new Tramo(9, 2), new Tramo(22, 3));
+    /** Lo más que se puede poner en un tramo, de gente que vino y de personas en la tarea. */
+    static final int MAXIMO_VINIERON = 60, MAXIMO_PERSONAS = 10;
+
+    /** Cuántas personas hacen la tarea según cuántos vinieron, con lo de siempre. Las que no son pesadas, una. */
     static int cantidad(String grupo, int vinieron) {
-        if ("Sopladora".equals(grupo)) return vinieron <= 7 ? 1 : vinieron <= 20 ? 2 : 3;
-        if ("Plancha".equals(grupo)) return vinieron <= 6 ? 0 : vinieron <= 8 ? 1 : vinieron <= 21 ? 2 : 3;
+        return cantidad(grupo, vinieron, new CantidadesPesadasDto(SOPLADORA_DE_SIEMPRE, PLANCHA_DE_SIEMPRE));
+    }
+
+    /** Cuántas personas hacen la tarea según cuántos vinieron, con los tramos configurados. Las que no son pesadas, una. */
+    static int cantidad(String grupo, int vinieron, CantidadesPesadasDto tramos) {
+        if ("Sopladora".equals(grupo)) return cantidad(tramos.sopladora(), vinieron);
+        if ("Plancha".equals(grupo)) return cantidad(tramos.plancha(), vinieron);
         return 1;
+    }
+
+    /** El último tramo que empieza en esa cantidad o antes; si ninguno, nadie. */
+    static int cantidad(List<Tramo> tramos, int vinieron) {
+        int personas = 0;
+        for (Tramo t : tramos) if (t.desde() <= vinieron) personas = t.personas();
+        return personas;
+    }
+
+    /** Cuántos hacen la Sopladora y la Plancha según cuántos vinieron (Configuración → Tareas). */
+    @Transactional(readOnly = true)
+    public CantidadesPesadasDto cantidades() {
+        Ajustes a = ajustes.findById(Ajustes.ID).orElse(null);
+        return new CantidadesPesadasDto(
+                a == null || a.getTramosSopladora() == null ? SOPLADORA_DE_SIEMPRE : leerTramos(a.getTramosSopladora(), SOPLADORA_DE_SIEMPRE),
+                a == null || a.getTramosPlancha() == null ? PLANCHA_DE_SIEMPRE : leerTramos(a.getTramosPlancha(), PLANCHA_DE_SIEMPRE));
+    }
+
+    /** Guarda los tramos; una lista que no viene queda como estaba. */
+    @Transactional
+    public CantidadesPesadasDto guardarCantidades(CantidadesPesadasDto dto) {
+        Ajustes a = ajustes.findById(Ajustes.ID).orElseGet(Ajustes::new);
+        if (dto != null && dto.sopladora() != null) a.setTramosSopladora(escribirTramos(validarTramos(dto.sopladora(), "Sopladora")));
+        if (dto != null && dto.plancha() != null) a.setTramosPlancha(escribirTramos(validarTramos(dto.plancha(), "Plancha")));
+        ajustes.save(a);
+        return cantidades();
+    }
+
+    /** Al menos un tramo, cada uno con números que tienen sentido y sin repetir desde dónde empieza; en orden. */
+    static List<Tramo> validarTramos(List<Tramo> tramos, String tarea) {
+        java.util.TreeMap<Integer, Integer> porDesde = new java.util.TreeMap<>();
+        for (Tramo t : tramos) {
+            if (t == null || t.desde() == null || t.personas() == null) throw new ValidacionException("Completá cada fila de " + tarea + ".");
+            if (t.desde() < 1 || t.desde() > MAXIMO_VINIERON)
+                throw new ValidacionException("En " + tarea + ", \"desde\" tiene que ir de 1 a " + MAXIMO_VINIERON + ".");
+            if (t.personas() < 0 || t.personas() > MAXIMO_PERSONAS)
+                throw new ValidacionException("En " + tarea + ", las personas tienen que ir de 0 a " + MAXIMO_PERSONAS + ".");
+            if (porDesde.put(t.desde(), t.personas()) != null)
+                throw new ValidacionException("En " + tarea + " hay dos filas desde " + t.desde() + " que vinieron.");
+        }
+        if (porDesde.isEmpty()) throw new ValidacionException("Dejá al menos una fila en " + tarea + ".");
+        return porDesde.entrySet().stream().map(e -> new Tramo(e.getKey(), e.getValue())).toList();
+    }
+
+    private static String escribirTramos(List<Tramo> tramos) {
+        return tramos.stream().map(t -> t.desde() + ":" + t.personas()).collect(Collectors.joining(","));
+    }
+
+    private static List<Tramo> leerTramos(String texto, List<Tramo> siNo) {
+        try {
+            List<Tramo> tramos = new ArrayList<>();
+            for (String parte : texto.split(",")) {
+                String[] dp = parte.split(":");
+                tramos.add(new Tramo(Integer.parseInt(dp[0].trim()), Integer.parseInt(dp[1].trim())));
+            }
+            return validarTramos(tramos, "la tarea");
+        } catch (RuntimeException e) {
+            return siNo; // uno guardado roto: lo de siempre
+        }
     }
     /** Haber hecho la misma tarea ayer cuesta esto; hace DIAS_DE_MEMORIA días, casi nada. */
     private static final int POR_REPETIR = 100;
@@ -64,6 +135,7 @@ public class TareaService {
     private final TareaHechaRepository hechas;
     private final EmpleadoService empleados;
     private final org.example.laserranitarotaciones.repository.PuestoParqueRepository puestos;
+    private final org.example.laserranitarotaciones.repository.AjustesRepository ajustes;
 
     @Transactional(readOnly = true)
     public List<TareaDto> listar() {
@@ -135,7 +207,8 @@ public class TareaService {
 
         Historial historial = historial(pedido.fecha());
         Map<Long, Integer> cuantos = new HashMap<>();
-        repositorio.findAll().forEach(t -> cuantos.put(t.getId(), cantidad(t.getGrupo(), presentes.size())));
+        CantidadesPesadasDto tramos = cantidades();
+        repositorio.findAll().forEach(t -> cuantos.put(t.getId(), cantidad(t.getGrupo(), presentes.size(), tramos)));
         List<Tarea> tareas = repositorio.findAll().stream()
                 .sorted(Comparator.comparing(TareaService::momento).thenComparingInt(TareaService::prioridad)
                         .thenComparing(Tarea::getNombre, String.CASE_INSENSITIVE_ORDER)).toList();
@@ -345,7 +418,7 @@ public class TareaService {
             int reciente = u == null ? 0 : (int) Math.max(0, DIAS_SOPLADORA + 1 - ChronoUnit.DAYS.between(u, fecha));
             costo.put(e.id(), veces.getOrDefault(e.id(), 0) * 100 + reciente);
         }
-        return new Sopladora(cantidad("Sopladora", ids.size()), costo);
+        return new Sopladora(cantidad("Sopladora", ids.size(), cantidades()), costo);
     }
 
     /** Lo hecho en los últimos días, para no repetir y repartir parejo. */

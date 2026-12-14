@@ -2,6 +2,7 @@ package org.example.laserranitarotaciones.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.example.laserranitarotaciones.model.dto.CantidadesPesadasDto;
 import org.example.laserranitarotaciones.model.dto.PedidoTareasDto;
 import org.example.laserranitarotaciones.model.dto.TareaAsignadaDto;
 import org.example.laserranitarotaciones.model.dto.TareaDto;
@@ -40,6 +41,18 @@ public class TareaController {
     @ResponseStatus(HttpStatus.CREATED)
     public TareaDto crear(@RequestBody TareaDto dto) {
         return tareas.crear(dto);
+    }
+
+    @Operation(summary = "Cuántos hacen la Sopladora y la Plancha según cuántos vinieron")
+    @GetMapping("/cantidades")
+    public CantidadesPesadasDto cantidades() {
+        return tareas.cantidades();
+    }
+
+    @Operation(summary = "Guarda cuántos hacen la Sopladora y la Plancha según cuántos vinieron")
+    @PutMapping("/cantidades")
+    public CantidadesPesadasDto guardarCantidades(@RequestBody CantidadesPesadasDto dto) {
+        return tareas.guardarCantidades(dto);
     }
 
     @PutMapping("/{id}")

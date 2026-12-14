@@ -712,3 +712,247 @@ table.reglas .col-horarios {
     touch-action: none;
   }
 }
+
+/* --- Edición rápida */
+
+.barra-rapida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+}
+
+.barra-rapida .opciones {
+  display: flex;
+  gap: 6px;
+}
+
+.ayuda-modo {
+  flex: 1 1 240px;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.acciones-rapida {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cuantas-cambiadas {
+  color: var(--color-accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+table.reglas td.editable {
+  cursor: pointer;
+  user-select: none;
+}
+
+table.reglas td.editable:hover {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+table.reglas td.elegida {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+table.reglas tr.cambiada > th.col-vinieron {
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+.personas-fijo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-personas {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+  color: inherit;
+  cursor: pointer;
+}
+
+.btn-personas svg {
+  width: 14px;
+  height: 14px;
+}
+
+.btn-personas:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .btn-personas {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* En el celular, la edición rápida usa la tabla (se desliza de costado). */
+@media (max-width: 760px) {
+  .en-rapida .tabla-scroll {
+    display: block;
+  }
+
+  .en-rapida .fichas {
+    display: none;
+  }
+
+  .acciones-rapida {
+    width: 100%;
+  }
+
+  .acciones-rapida button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.barra-acciones .btn-secundario.activa {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+/* En la edición rápida, "Vinieron" queda a la vista al deslizar la tabla. */
+.en-rapida table.reglas .col-vinieron {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-card-bg);
+}
+
+/* --- La tabla entra a lo ancho: sin deslizar de costado. Los puestos se reparten el ancho, sus nombres van en
+   varias líneas y lo que cambia en el día va en una línea debajo de cada regla. */
+.tabla-reglas {
+  overflow: clip;
+}
+
+.tabla-scroll {
+  overflow: visible;
+}
+
+table.reglas {
+  width: 100%;
+  table-layout: fixed;
+}
+
+table.reglas .col-vinieron {
+  width: 64px;
+}
+
+table.reglas .col-acciones {
+  width: 66px;
+  display: table-cell;
+}
+
+.acciones-fila {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+table.reglas thead th.col-puesto {
+  min-width: 0;
+  max-width: none;
+  padding: 6px 2px 10px;
+  font-size: 0.74rem;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+table.reglas td {
+  padding: 6px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* La Tirolesa (×3 · 13:00) puede ir en dos líneas. */
+table.reglas td.celda-tarde {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.barra-persona {
+  padding: 3px 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fila-dia td {
+  padding: 10px 2px 2px !important;
+  text-align: left !important;
+  white-space: normal !important;
+  font-weight: 400 !important;
+}
+
+.en-el-dia {
+  margin-right: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+table.reglas tbody tr.fila-dia:hover > td {
+  background: none;
+}
+
+/* En el celular, la edición rápida sí se desliza de costado (con tantos puestos no entra). */
+@media (max-width: 760px) {
+  .en-rapida .tabla-scroll {
+    overflow-x: auto;
+  }
+
+  .en-rapida table.reglas {
+    width: auto;
+    table-layout: auto;
+  }
+
+  .en-rapida table.reglas thead th.col-puesto {
+    min-width: 58px;
+  }
+}
+
+/* En la edición rápida, en columnas angostas: "Fijo ×2" arriba y − / + abajo (si no, el + queda tapado). */
+.personas-fijo {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 2px 4px;
+}
+
+.personas-fijo > span {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+@media (max-width: 760px) {
+  .personas-fijo {
+    display: inline-flex;
+  }
+}
+
+/* La línea de "De acá para abajo" separa los grupos de reglas. */
+.fila-dia td + td {
+  border-top: 1px dashed var(--color-border);
+  border-radius: 0 !important;
+}
